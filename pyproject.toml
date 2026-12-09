@@ -1,0 +1,23 @@
+[project]
+name = "sqltui"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Bluemi", email = "bruno.schilling@protonmail.ch" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.14.4",
+    "pydantic-core>=2.50.5",
+    "sqlalchemy>=2.1.10",
+    "sqlmodel>=0.0.50",
+    "textual>=8.2.8",
+]
+
+[project.scripts]
+sqltui = "sqltui:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"

@@ -1,0 +1,73 @@
+from collections.abc import Set, Mapping, Sequence
+from enum import Enum
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Dict, Any, Annotated
+from warnings import deprecated
+
+from pydantic import Discriminator
+# noinspection protected-member
+from sqlmodel._compat import Undefined, UndefinedType
+from sqlalchemy import inspect, Column
+from sqlmodel import SQLModel
+from sqlmodel.main import (FieldInfo, Field as SqlField, NoArgAnyCallable, MIN_ITEMS_DEPRECATION_MSG,
+                           MAX_ITEMS_DEPRECATION_MSG, OnDeleteType, SaTypeOrInstance)
+
+from sqltui.loaders.baseloader import FieldLoader
+
+
+class RelationshipType(Enum):
+    NONE = 0
+    SINGLE = 1
+    MANY = 2
+
+
+@dataclass
+class TuiFieldInfo:
+    name: str
+    full_name: str
+    field_type: type
+    relationship_type: RelationshipType
+    current_value: Any
+
+
+class TuiModel(SQLModel, ABC):
+    @abstractmethod
+    def short_repr(self) -> str:
+        ...
+
+    def get_fields(self, name_prefix: str = '') -> Dict[str, TuiFieldInfo]:
+        fields = self.__class__.get_class_fields(name_prefix)
+        for name, field_info in fields.items():
+            field_info.current_value = getattr(self, name)
+
+        return fields
+
+    @classmethod
+    def get_class_fields(cls, name_prefix: str = '') -> Dict[str, TuiFieldInfo]:
+        fields = {}
+        for name, field in cls.model_fields.items():
+            fn = f'{name_prefix}.{name}' if name_prefix else name
+            field_type = field.annotation
+            if field_type is None:
+                raise TypeError(f'Field {fn} has no type annotation')
+
+            fields[name] = TuiFieldInfo(
+                name=name,
+                full_name=fn,
+                field_type=field_type,
+                relationship_type=RelationshipType.NONE,
+                current_value=None
+            )
+
+        for name, rel_prop in inspect(cls).relationships.items():
+            fn = f'{name_prefix}.{name}' if name_prefix else name
+
+            fields[name] = TuiFieldInfo(
+                name=name,
+                full_name=fn,
+                field_type=rel_prop.mapper.class_,
+                relationship_type=RelationshipType.MANY if rel_prop.uselist else RelationshipType.SINGLE,
+                current_value=None
+            )
+        return fields
