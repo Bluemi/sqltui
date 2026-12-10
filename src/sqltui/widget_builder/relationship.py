@@ -1,3 +1,4 @@
+import sys
 from typing import TYPE_CHECKING
 
 from textual import on
@@ -5,7 +6,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.widget import Widget
-from textual.widgets import ListView, Label, Button
+from textual.widgets import ListView, Label, Button, ListItem
 
 from sqltui.model import TuiFieldInfo, RelationshipType, get_class_fields, TuiModel
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
@@ -51,6 +52,9 @@ class RelationshipManyWidget(Vertical):
         InstanceWidget {
             height: auto;
         }
+        FieldsInputWidget {
+            height: auto;
+        }
         """
 
     def __init__(self, field_info: TuiFieldInfo, selector: WidgetSelector, **kwargs):
@@ -63,7 +67,7 @@ class RelationshipManyWidget(Vertical):
         self.selector = selector
 
     def compose(self) -> ComposeResult:
-        instance_widgets = [InstanceWidget(index=i, text=instance.short_repr()) for i, instance in enumerate(self.field_info.current_value)]
+        instance_widgets = [ListItem(InstanceWidget(index=i, text=instance.short_repr())) for i, instance in enumerate(self.field_info.current_value)]
         self.notify(f'found {len(instance_widgets)} instances')
         yield ListView(*instance_widgets)
         if self.add_instance_widget is not None:
@@ -78,9 +82,13 @@ class RelationshipManyWidget(Vertical):
 
     @on(Button.Pressed, ".add_btn")
     def handle_add_btn(self, _event: Button.Pressed) -> None:
-        if isinstance(self.field_info.field_type, type(TuiModel)):
-            self.instance_field_infos = get_class_fields(self.field_info.field_type, self.field_info.name)
-            # TODO: remove field infos, that are mirroring this relationship
+        if isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, TuiModel):
+            assert self.field_info.back_populates is not None
+            self.instance_field_infos = get_class_fields(
+                self.field_info.field_type,
+                self.field_info.full_name,
+                exclude={self.field_info.back_populates}
+            )
             assert self.instance_field_infos is not None
             self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
         else:
@@ -89,8 +97,13 @@ class RelationshipManyWidget(Vertical):
 
     @on(DoneMessage)
     def handle_instance_values_filled(self, event: DoneMessage) -> None:
-        # TODO
-        pass
+        event.stop()
+        if self.instance_field_infos is not None:
+            data = {name: field_info.current_value for name, field_info in self.instance_field_infos.items()}
+            self.field_info.current_value.append(self.field_info.field_type(**data))
+            self.instance_field_infos = None
+            self.add_instance_widget = None
+            self.refresh(recompose=True)
 
 
 class RelationshipManyBuilder(WidgetBuilder):

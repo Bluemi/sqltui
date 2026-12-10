@@ -26,7 +26,7 @@ class Event(TuiModel, table=True):
 
 class User(TuiModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
-    name: str
+    name: str = Field(title='Name')
 
     event_id: Optional[int] = Field(default=None, foreign_key='event.id')
     event: Optional[Event] = Relationship(back_populates='visitors')

@@ -128,11 +128,3 @@ class FieldsInputWidget(Widget):
     @on(Button.Pressed, "#done_btn")
     def handle_done_btn(self, _event: Button.Pressed) -> None:
         self.post_message(DoneMessage())
-
-    '''
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "submit":
-            result = self.root_form.get_values()
-            if result is not None:
-                self.exit(result)
-    '''
