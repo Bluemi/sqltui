@@ -126,5 +126,6 @@ class FieldsInputWidget(Widget):
         yield Button('Done', id="done_btn")
 
     @on(Button.Pressed, "#done_btn")
-    def handle_done_btn(self, _event: Button.Pressed) -> None:
+    def handle_done_btn(self, event: Button.Pressed) -> None:
+        event.stop()
         self.post_message(DoneMessage())

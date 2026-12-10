@@ -29,7 +29,7 @@ class InstanceWidget(Horizontal):
 
     def compose(self) -> ComposeResult:
         yield Label(self.text)
-        yield Button('X', classes='remove_btn')
+        yield Button('X', classes='remove_btn', compact=True)
 
     @on(Button.Pressed, ".remove_btn")
     def handle_remove_btn(self, _event: Button.Pressed) -> None:
