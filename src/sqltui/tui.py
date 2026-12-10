@@ -15,6 +15,14 @@ class DisplayFieldWidget(Widget):
         DisplayFieldWidget Horizontal {
             height: auto;
         }
+        Label.field-name {
+            height: auto;
+            padding: 0 2;
+            background: #aabbff;
+            color: #1e293b;
+            text-style: bold;
+            text-wrap: nowrap;
+        }
         """
 
     def __init__(self, field_info: TuiFieldInfo, displayer: WidgetBuilder, field_loaders: list[WidgetBuilder], **kwargs):
@@ -27,7 +35,7 @@ class DisplayFieldWidget(Widget):
     def compose(self) -> ComposeResult:
         with Vertical():
             with Horizontal():
-                yield Label(self.field_info.name)
+                yield Label(self.field_info.name, classes='field-name')
                 if self.custom_builder is None:
                     for index, field_loader in enumerate(self.field_loaders):
                         yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
