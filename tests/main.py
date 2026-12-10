@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional
 
 from sqlalchemy import Column, JSON, create_engine
 from sqlmodel import Field, Relationship, SQLModel, Session, select
@@ -15,6 +15,9 @@ class Event(TuiModel, table=True):
     price: int = Field()
     desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
     start_date: datetime = Field()
+
+    is_public: bool = Field()
+    # sub_event_names: list[str] = Field()
 
     # visitors: List[User] = Relationship(back_populates='event')
 
@@ -39,21 +42,22 @@ def main_build():
     # engine = create_engine("sqlite:///database.db")
     # SQLModel.metadata.create_all(engine)
 
-    # my_event = Event(title='My Event', description='My description')
-    event = build(Event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
+    my_event = Event(title='My Event', desc=MultiLangStr({'en': 'My description', 'de-informal': 'Mein Event'}),
+                     price=100, start_date=datetime.now())
+    event = build(my_event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
     print(event)
 
     """
-    with Session(engine) as session:
+    with Session(engine) as session :
         session.add(event)
         session.commit()
 
-    with Session(engine) as session:
-        events = session.exec(select(Event)).all()
-        print(f'found {len(events)} events')
+    with Session (engine) as session :
+        events = session.exec(select (Event)).all()
+        print(f 'found {len(events)} events')
         for ev in events:
-            print(ev, ev.visitors)
+        print(ev, ev.visitors)
     """
 
 
@@ -72,4 +76,3 @@ def main_edit():
 
 if __name__ == '__main__':
     main_build()
-
