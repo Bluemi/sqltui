@@ -1,9 +1,17 @@
 from abc import ABC, abstractmethod
-from typing import Callable
+from collections.abc import Callable
 
+from textual.message import Message
 from textual.widget import Widget
 
 from ..model import TuiFieldInfo
+
+
+class FieldLoadDone(Message):
+    """Emitted whenever any field widget is done loading."""
+    def __init__(self, field_info: TuiFieldInfo) -> None:
+        self.field_info = field_info
+        super().__init__()
 
 
 class WidgetBuilder(ABC):

@@ -6,7 +6,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widget import Widget
-from textual.widgets import TextArea, Label
+from textual.widgets import Label, TextArea
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder

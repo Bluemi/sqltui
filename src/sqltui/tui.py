@@ -1,12 +1,11 @@
-from typing import Any
-
+from textual import on
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, Widget
 from textual.widgets import Button, Label
 
-from .widget_builder.base_widget_builder import WidgetBuilder
-from .widget_builder.selector import WidgetSelector
 from .model import TuiFieldInfo
+from .widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
+from .widget_builder.selector import WidgetSelector
 
 
 class DisplayFieldWidget(Widget):
@@ -23,14 +22,31 @@ class DisplayFieldWidget(Widget):
         self.displayer = displayer
         self.field_info = field_info
         self.field_loaders = field_loaders
+        self.custom_widget: Widget | None = None
 
     def compose(self) -> ComposeResult:
         with Vertical():
             with Horizontal():
                 yield Label(self.field_info.name)
-                for field_loader in self.field_loaders:
-                    yield Button(field_loader.name(), compact=True)
-            yield self.displayer.build_input_widget(self.field_info)
+                if self.custom_widget is None:
+                    for index, field_loader in enumerate(self.field_loaders):
+                        yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
+            if self.custom_widget is None:
+                yield self.displayer.build_input_widget(self.field_info)
+            else:
+                yield self.custom_widget
+
+    @on(Button.Pressed, ".load-btn")
+    def handle_load_btn(self, event: Button.Pressed) -> None:
+        loader_index = int((event.button.id or '').removeprefix("load-btn-"))
+        loader = self.field_loaders[loader_index]
+        self.custom_widget = loader.build_input_widget(self.field_info)
+        self.refresh(recompose=True)
+
+    @on(FieldLoadDone)
+    def handle_field_update(self, _event: FieldLoadDone) -> None:
+        self.custom_widget = None
+        self.refresh(recompose=True)
 
 
 class FallbackDisplayer(WidgetBuilder):
@@ -41,7 +57,7 @@ class FallbackDisplayer(WidgetBuilder):
         return 'Fallback Displayer'
 
     def build_input_widget(self, field_info: TuiFieldInfo) -> Widget:
-        return Label(str(field_info.current_value))
+        return Label(str(field_info.current_value) + f" (couldn't find a suitable displayer for type {field_info.field_type.__name__})")
 
 
 def create_display_widget(field_info: TuiFieldInfo, loaders: WidgetSelector) -> Widget:

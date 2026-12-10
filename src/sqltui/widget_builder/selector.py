@@ -1,11 +1,11 @@
-from typing import Callable
+from collections.abc import Callable
 
 from textual.widget import Widget
 
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder, CustomWidgetBuilder
-from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
-from sqltui.widget_builder.text import SimpleTextBuilder
 from sqltui.model import TuiFieldInfo
+from sqltui.widget_builder.base_widget_builder import CustomWidgetBuilder, WidgetBuilder
+from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
+from sqltui.widget_builder.text import LoadTextFromFileBuilder, SimpleTextBuilder
 
 
 class WidgetSelector:
@@ -33,7 +33,7 @@ class WidgetSelector:
 
     @staticmethod
     def default():
-        return WidgetSelector([SimpleTextBuilder(), MultiLangTextBuilder()], [])
+        return WidgetSelector([SimpleTextBuilder(), MultiLangTextBuilder()], [LoadTextFromFileBuilder()])
 
 
 def _add_widget_builder(

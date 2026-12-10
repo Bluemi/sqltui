@@ -1,7 +1,7 @@
 
-from .widget_builder.selector import WidgetSelector
 from .model import TuiModel, get_class_fields
 from .tui import FieldInputApp
+from .widget_builder.selector import WidgetSelector
 
 
 class _BuildMeta:
