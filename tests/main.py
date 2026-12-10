@@ -1,34 +1,75 @@
 #!/usr/bin/env python3
-from typing import Optional
+from datetime import datetime
+from typing import Optional, List
 
-from sqlmodel import Field
+from sqlalchemy import Column, JSON, create_engine
+from sqlmodel import Field, Relationship, SQLModel, Session, select
 
-from sqltui import TuiModel
+from sqltui import build, TuiModel, MultiLangStr, format_datetime
 
 
 class Event(TuiModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
     title: str = Field()
-    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
-    start_date: datetime = Field(default_factory=read_datetime(weekly(('mon', '9:30'), start=-5, end=5)))
-    price: int | None
+    description: str = Field()
+    # desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
+    # start_date: datetime = Field()
+    # price: int | None
 
-    visitors: List[User] = Relationship(back_populates='event')
+    # visitors: List[User] = Relationship(back_populates='event')
+
+    def short_repr(self) -> str:
+        return f'{self.title} - {format_datetime(self.start_date)}'
 
 
-class User(SQLModel, table=True):
+'''
+class User(TuiModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
 
     event_id: Optional[int] = Field(default=None, foreign_key='event.id')
     event: Optional[Event] = Relationship(back_populates='visitors')
 
+    def short_repr(self) -> str:
+        return self.name
+'''
 
-def main():
-    print('hello world!')
+
+def main_build():
+    # engine = create_engine("sqlite:///database.db")
+    # SQLModel.metadata.create_all(engine)
+
+    event = build(Event)  # , loaders={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
+
+    print(event)
+
+    """
+    with Session(engine) as session:
+        session.add(event)
+        session.commit()
+
+    with Session(engine) as session:
+        events = session.exec(select(Event)).all()
+        print(f'found {len(events)} events')
+        for ev in events:
+            print(ev, ev.visitors)
+    """
+
+
+def main_edit():
+    engine = create_engine("sqlite:///database.db")
+    SQLModel.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        events = session.exec(select(Event)).all()
+        if events:
+            first_event = events[0]
+            # edit(first_event)
+        else:
+            print('no events found')
 
 
 if __name__ == '__main__':
-    main()
+    main_build()
 

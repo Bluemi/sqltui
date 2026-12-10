@@ -1,19 +1,19 @@
 from abc import ABC, abstractmethod
-from typing import Protocol
+
+from textual.widget import Widget
 
 from ..model import TuiFieldInfo
 
 
-class FieldLoader[T](Protocol):
-    def __call__(self, field_info: TuiFieldInfo | None) -> T:
-        pass
-
-
-class BaseMatchingFieldLoader[T](ABC):
+class FieldLoader[T](ABC):
     @abstractmethod
-    def can_load(self, field_info: TuiFieldInfo) -> bool:
+    def name(self) -> str:
         ...
 
     @abstractmethod
-    def load(self, field_info: TuiFieldInfo) -> T:
+    def build_input_widget(self, field_info: TuiFieldInfo) -> Widget:
+        ...
+
+    @abstractmethod
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
         ...

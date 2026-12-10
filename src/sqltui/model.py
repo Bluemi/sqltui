@@ -5,6 +5,7 @@ from typing import Dict, Any
 
 from sqlalchemy import inspect
 from sqlmodel import SQLModel
+from sqlmodel.main import FieldInfo
 
 
 class RelationshipType(Enum):
@@ -38,6 +39,9 @@ class TuiModel(SQLModel, ABC):
     def get_class_fields(cls, name_prefix: str = '') -> Dict[str, TuiFieldInfo]:
         fields = {}
         for name, field in cls.model_fields.items():
+            if _is_primary_key(field):
+                continue
+
             fn = f'{name_prefix}.{name}' if name_prefix else name
             field_type = field.annotation
             if field_type is None:
@@ -62,3 +66,14 @@ class TuiModel(SQLModel, ABC):
                 current_value=None
             )
         return fields
+
+
+
+def _is_primary_key(field_info: FieldInfo) -> bool:
+    return getattr(field_info, "primary_key", False) is True
+
+
+def get_class_fields(cls_or_instance: type[TuiModel] | TuiModel, name_prefix: str) -> Dict[str, TuiFieldInfo]:
+    if isinstance(cls_or_instance, TuiModel):
+        return cls_or_instance.get_fields(name_prefix)
+    return cls_or_instance.get_class_fields(name_prefix)
