@@ -6,23 +6,36 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widget import Widget
-from textual.widgets import DirectoryTree, Input
+from textual.widgets import DirectoryTree, Button, TextArea
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
 
 
 class SimpleTextWidget(Horizontal):
+    DEFAULT_CSS = """
+        MultiLangTextWidget {
+            height: auto;
+        }
+
+        SimpleTextWidget TextArea {
+            height: auto;
+            min-height: 3;
+            max-height: 5;
+            width: 1fr;  /* Share horizontal space evenly between languages */
+        }
+        """
+
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
         super().__init__(**kwargs)
         self.field_info = field_info
 
     def compose(self) -> ComposeResult:
-        yield Input(self.field_info.current_value or '', placeholder=self.field_info.name, id='text_input')
+        yield TextArea(self.field_info.current_value or '', placeholder=self.field_info.name, id='text_input')
 
-    @on(Input.Changed, "#text_input")
-    def handle_name_change(self, event: Input.Changed) -> None:
-        self.field_info.current_value = event.value
+    @on(TextArea.Changed, "#text_input")
+    def handle_name_change(self, event: TextArea.Changed) -> None:
+        self.field_info.current_value = event.text_area.text
 
 
 class SimpleTextBuilder(WidgetBuilder):
@@ -56,16 +69,20 @@ class FilteredDirectoryTree(DirectoryTree):
 
 
 class LoadTextFromFileWidget(Horizontal):
-    DEFAULT_CSS = """
-    FileTextWidget {
-        height: 7;
-    }
+    BINDINGS = [("escape", "cancel", "Cancel")]
 
-    FileTextWidget FilteredDirectoryTree {
-        height: 100%;
-        width: 1fr;
-    }
-    """
+    DEFAULT_CSS = """
+        LoadTextFromFileWidget {
+            height: auto;
+        }
+
+        LoadTextFromFileWidget FilteredDirectoryTree {
+            height: auto;
+            min-height: 5;
+            max-height: 15;
+            width: 1fr;
+        }
+        """
 
     def __init__(self, field_info: TuiFieldInfo, root_path: str | Path = ".", **kwargs) -> None:
         super().__init__(**kwargs)
@@ -74,6 +91,14 @@ class LoadTextFromFileWidget(Horizontal):
 
     def compose(self) -> ComposeResult:
         yield FilteredDirectoryTree(self.root_path, id="file_tree")
+        yield Button("Cancel", id="cancel_btn")
+
+    def action_cancel(self) -> None:
+        self.post_message(FieldLoadDone(self.field_info))
+
+    @on(Button.Pressed, "#cancel_btn")
+    def handle_cancel(self) -> None:
+        self.action_cancel()
 
     @on(DirectoryTree.FileSelected, "#file_tree")
     def handle_file_selected(self, event: DirectoryTree.FileSelected) -> None:

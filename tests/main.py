@@ -43,7 +43,7 @@ def main_build():
     # SQLModel.metadata.create_all(engine)
 
     my_event = Event(title='My Event', desc=MultiLangStr({'en': 'My description', 'de-informal': 'Mein Event'}),
-                     price=100, start_date=datetime.now())
+                     price=100, start_date=datetime.now(), is_public=True)
     event = build(my_event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
     print(event)
