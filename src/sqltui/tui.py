@@ -31,7 +31,6 @@ class DisplayFieldWidget(Widget):
         self.field_info = field_info
         self.field_loaders = field_loaders
         self.custom_builder: WidgetBuilder | None = None
-        self._value_widget: Widget | None = None
 
     def compose(self) -> ComposeResult:
         with Vertical():
@@ -40,49 +39,21 @@ class DisplayFieldWidget(Widget):
                 if self.custom_builder is None:
                     for index, field_loader in enumerate(self.field_loaders):
                         yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
-            builder = self.displayer if self.custom_builder is None else self.custom_builder
-            value_widget = builder.build_widget(self.field_info)
-            self._value_widget = value_widget
-            yield value_widget
-
-    def _focus_is_inside(self) -> bool:
-        focused = self.screen.focused
-        return focused is not None and self in focused.ancestors_with_self
-
-    def _focus_value_widget(self) -> None:
-        # Prefer something in the newly built value widget. If it has nothing
-        # focusable (e.g. a Label fallback), keep focus within this field by
-        # falling back to the first focusable descendant (usually a load button).
-        widgets = self._value_widget.walk_children(with_self=True) if self._value_widget else []
-        widgets += self.walk_children(with_self=True)
-        for node in widgets:
-            if isinstance(node, Widget) and node.focusable:
-                node.focus()
-                return
-
-    def _show_builder(self, builder: WidgetBuilder | None) -> None:
-        # Re-composing destroys the currently focused widget, which makes Textual
-        # move focus to an arbitrary other widget. Remember whether focus was in
-        # this field and restore it on the newly built value widget afterwards.
-        keep_focus = self._focus_is_inside()
-        self.custom_builder = builder
-        self.refresh(recompose=True)
-        if keep_focus:
-            self.call_after_refresh(self._focus_value_widget)
+            if self.custom_builder is None:
+                yield self.displayer.build_widget(self.field_info)
+            else:
+                yield self.custom_builder.build_widget(self.field_info)
 
     @on(Button.Pressed, ".load-btn")
     def handle_load_btn(self, event: Button.Pressed) -> None:
         loader_index = int((event.button.id or '').removeprefix("load-btn-"))
-        self._show_builder(self.field_loaders[loader_index])
+        self.custom_builder = self.field_loaders[loader_index]
+        self.refresh(recompose=True)
 
     @on(FieldLoadDone)
     def handle_field_update(self, _event: FieldLoadDone) -> None:
-        # Displayers also emit FieldLoadDone (e.g. switches and number inputs) to
-        # signal that their value changed. There is no loader to dismiss in that
-        # case, and re-composing would needlessly rebuild the focused widget.
-        if self.custom_builder is None:
-            return
-        self._show_builder(None)
+        self.custom_builder = None
+        self.refresh(recompose=True)
 
 
 class FallbackDisplayer(WidgetBuilder):
