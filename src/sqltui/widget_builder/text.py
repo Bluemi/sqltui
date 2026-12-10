@@ -29,7 +29,7 @@ class SimpleTextBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 
-    def build_input_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
         return SimpleTextWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
@@ -88,7 +88,7 @@ class LoadTextFromFileBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Load File'
 
-    def build_input_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
         return LoadTextFromFileWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:

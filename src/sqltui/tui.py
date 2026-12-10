@@ -32,7 +32,7 @@ class DisplayFieldWidget(Widget):
                     for index, field_loader in enumerate(self.field_loaders):
                         yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
             if self.custom_widget is None:
-                yield self.displayer.build_input_widget(self.field_info)
+                yield self.displayer.build_widget(self.field_info)
             else:
                 yield self.custom_widget
 
@@ -40,7 +40,7 @@ class DisplayFieldWidget(Widget):
     def handle_load_btn(self, event: Button.Pressed) -> None:
         loader_index = int((event.button.id or '').removeprefix("load-btn-"))
         loader = self.field_loaders[loader_index]
-        self.custom_widget = loader.build_input_widget(self.field_info)
+        self.custom_widget = loader.build_widget(self.field_info)
         self.refresh(recompose=True)
 
     @on(FieldLoadDone)
@@ -56,7 +56,7 @@ class FallbackDisplayer(WidgetBuilder):
     def name(self) -> str:
         return 'Fallback Displayer'
 
-    def build_input_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
         return Label(str(field_info.current_value) + f" (couldn't find a suitable displayer for type {field_info.field_type.__name__})")
 
 
