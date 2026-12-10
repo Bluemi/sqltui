@@ -13,7 +13,7 @@ class Event(TuiModel, table=True):
 
     title: str = Field()
     description: str = Field()
-    # desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
+    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
     # start_date: datetime = Field()
     # price: int | None
 
@@ -40,6 +40,7 @@ def main_build():
     # engine = create_engine("sqlite:///database.db")
     # SQLModel.metadata.create_all(engine)
 
+    # my_event = Event(title='My Event', description='My description')
     event = build(Event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
     print(event)

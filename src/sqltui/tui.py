@@ -50,7 +50,7 @@ def create_display_widget(field_info: TuiFieldInfo, loaders: WidgetSelector) -> 
     return DisplayFieldWidget(field_info, displayer or FallbackDisplayer(), field_loaders)
 
 
-class FieldInputApp(App[dict[str, Any]]):
+class FieldsInputWidget(Widget):
     def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector):
         super().__init__()
         self.fields = fields
@@ -68,3 +68,12 @@ class FieldInputApp(App[dict[str, Any]]):
             if result is not None:
                 self.exit(result)
     '''
+
+
+class FieldInputApp[T](App[T]):
+    def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector):
+        super().__init__()
+        self.root = FieldsInputWidget(fields, loaders)
+
+    def compose(self) -> ComposeResult:
+        yield self.root

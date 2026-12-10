@@ -22,3 +22,12 @@ def build[T: TuiModel](
 
     app = FieldInputApp(field_infos, loaders)
     app.run(headless=False)
+
+    if isinstance(cls_or_instance, TuiModel):
+        for name, field_info in field_infos.items():
+            setattr(cls_or_instance, name, field_info.current_value)
+    elif isinstance(cls_or_instance, type):
+        data = {name: field_info.current_value for name, field_info in field_infos.items()}
+        cls_or_instance = cls_or_instance(**data)
+
+    return cls_or_instance

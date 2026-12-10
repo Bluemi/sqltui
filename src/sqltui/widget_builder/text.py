@@ -1,3 +1,4 @@
+from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widget import Widget
@@ -13,7 +14,11 @@ class SimpleTextWidget(Horizontal):
         self.field_info = field_info
 
     def compose(self) -> ComposeResult:
-        yield Input(self.field_info.current_value or '', placeholder=self.field_info.name)
+        yield Input(self.field_info.current_value or '', placeholder=self.field_info.name, id='text_input')
+
+    @on(Input.Changed, "#text_input")
+    def handle_name_change(self, event: Input.Changed) -> None:
+        self.field_info.current_value = event.value
 
 
 class SimpleTextBuilder(WidgetBuilder):

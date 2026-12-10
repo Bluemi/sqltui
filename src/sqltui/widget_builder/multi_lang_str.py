@@ -1,0 +1,66 @@
+from typing import Any
+
+from pydantic_core import core_schema
+from sqlalchemy.ext.mutable import MutableDict
+from textual import on
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.widget import Widget
+from textual.widgets import TextArea, Label
+
+from sqltui.model import TuiFieldInfo
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder
+
+
+class MultiLangStr(MutableDict):
+    @classmethod
+    def __get_pydantic_core_schema__(cls, _source_type: Any, handler: Any):
+        return core_schema.no_info_after_validator_function(
+            cls, handler(dict[str, str])
+        )
+
+
+class MultiLangTextWidget(Horizontal):
+    DEFAULT_CSS = """
+        MultiLangTextWidget {
+            height: auto;
+        }
+
+        MultiLangTextWidget TextArea {
+            height: auto;
+            min-height: 3;
+            max-height: 5;
+            width: 1fr;  /* Share horizontal space evenly between languages */
+        }
+        """
+
+    def __init__(self, field_info: TuiFieldInfo, **kwargs):
+        super().__init__(**kwargs)
+        self.field_info = field_info
+
+    def _normalize_value(self):
+        if self.field_info.current_value is None:
+            self.field_info.current_value = MultiLangStr({'en': '', 'de-informal': ''})
+
+    def compose(self) -> ComposeResult:
+        self._normalize_value()
+        for lang, value in self.field_info.current_value.items():
+            with Vertical():
+                yield Label(lang)
+                yield TextArea(value or '', placeholder=lang, id=f'text_input_{lang}', name=lang)
+
+    @on(TextArea.Changed)
+    def handle_text_change(self, event: TextArea.Changed) -> None:
+        lang = event.text_area.name  # or event.text_area.id
+        self.field_info.current_value[lang] = event.text_area.text
+
+
+class MultiLangTextBuilder(WidgetBuilder):
+    def name(self) -> str:
+        return 'Edit'
+
+    def build_input_widget(self, field_info: TuiFieldInfo) -> Widget:
+        return MultiLangTextWidget(field_info)
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return field_info.field_type == MultiLangStr

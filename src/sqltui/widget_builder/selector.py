@@ -3,6 +3,7 @@ from typing import Callable
 from textual.widget import Widget
 
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder, CustomWidgetBuilder
+from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
 from sqltui.widget_builder.text import SimpleTextBuilder
 from sqltui.model import TuiFieldInfo
 
@@ -32,7 +33,7 @@ class WidgetSelector:
 
     @staticmethod
     def default():
-        return WidgetSelector([SimpleTextBuilder()], [])
+        return WidgetSelector([SimpleTextBuilder(), MultiLangTextBuilder()], [])
 
 
 def _add_widget_builder(
