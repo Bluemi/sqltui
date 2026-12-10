@@ -1,7 +1,8 @@
 from textual import on
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, Widget
-from textual.widgets import Button, Label
+from textual.message import Message
+from textual.widgets import Button, Label, Rule
 
 from .model import TuiFieldInfo
 from .widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
@@ -25,13 +26,14 @@ class DisplayFieldWidget(Widget):
         }
         """
 
-    def __init__(self, field_info: TuiFieldInfo, displayer: WidgetBuilder, field_loaders: list[WidgetBuilder], **kwargs):
+    def __init__(self, field_info: TuiFieldInfo, displayer: WidgetBuilder, field_loaders: list[WidgetBuilder], selector: WidgetSelector, **kwargs):
         super().__init__(**kwargs)
         self.displayer = displayer
         self.field_info = field_info
         self.field_loaders = field_loaders
         self.custom_builder: WidgetBuilder | None = None
         self._value_widget: Widget | None = None
+        self.selector = selector
 
     def compose(self) -> ComposeResult:
         with Vertical():
@@ -41,7 +43,7 @@ class DisplayFieldWidget(Widget):
                     for index, field_loader in enumerate(self.field_loaders):
                         yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
             builder = self.displayer if self.custom_builder is None else self.custom_builder
-            value_widget = builder.build_widget(self.field_info)
+            value_widget = builder.build_widget(self.field_info, self.selector)
             self._value_widget = value_widget
             yield value_widget
 
@@ -92,14 +94,18 @@ class FallbackDisplayer(WidgetBuilder):
     def name(self) -> str:
         return 'Fallback Displayer'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return Label(str(field_info.current_value) + f" (couldn't find a suitable displayer for type {field_info.field_type.__name__})")
 
 
-def create_display_widget(field_info: TuiFieldInfo, loaders: WidgetSelector) -> Widget:
-    field_loaders = [l for l in loaders.field_loader if l.can_load(field_info)]
-    displayer = next((d for d in loaders.displayer if d.can_load(field_info)), None)
-    return DisplayFieldWidget(field_info, displayer or FallbackDisplayer(), field_loaders)
+def create_display_widget(field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
+    field_loaders = [l for l in selector.field_loader if l.can_load(field_info)]
+    displayer = next((d for d in selector.displayer if d.can_load(field_info)), None)
+    return DisplayFieldWidget(field_info, displayer or FallbackDisplayer(), field_loaders, selector)
+
+
+class DoneMessage(Message):
+    pass
 
 
 class FieldsInputWidget(Widget):
@@ -112,6 +118,12 @@ class FieldsInputWidget(Widget):
     def compose(self) -> ComposeResult:
         self.widgets = {name: create_display_widget(field_info, self.loaders) for name, field_info in self.fields.items()}
         yield from self.widgets.values()
+        yield Rule()
+        yield Button('Done', id="done_btn")
+
+    @on(Button.Pressed, "#done_btn")
+    def handle_done_btn(self, _event: Button.Pressed) -> None:
+        self.post_message(DoneMessage())
 
     '''
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -129,3 +141,7 @@ class FieldInputApp[T](App[T]):
 
     def compose(self) -> ComposeResult:
         yield self.root
+
+    @on(DoneMessage)
+    def handle_done_message(self, _message: DoneMessage):
+        self.exit()

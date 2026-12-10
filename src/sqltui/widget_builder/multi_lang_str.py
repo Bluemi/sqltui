@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from pydantic_core import core_schema
 from sqlalchemy.ext.mutable import MutableDict
@@ -10,6 +10,8 @@ from textual.widgets import Label, TextArea
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
+if TYPE_CHECKING:
+    from sqltui.widget_builder.selector import WidgetSelector
 
 
 class MultiLangStr(MutableDict):
@@ -59,7 +61,7 @@ class MultiLangTextBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return MultiLangTextWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:

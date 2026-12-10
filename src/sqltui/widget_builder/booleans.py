@@ -7,6 +7,10 @@ from textual.widgets import Switch
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
 
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sqltui.widget_builder.selector import WidgetSelector
+
 
 class SimpleBoolWidget(Horizontal):
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
@@ -26,7 +30,7 @@ class SimpleBoolBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return SimpleBoolWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:

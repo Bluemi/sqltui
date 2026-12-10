@@ -1,0 +1,104 @@
+from typing import TYPE_CHECKING
+
+from textual import on
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.message import Message
+from textual.widget import Widget
+from textual.widgets import ListView, Label, Button
+
+from sqltui.model import TuiFieldInfo, RelationshipType, get_class_fields, TuiModel
+from sqltui.tui import FieldsInputWidget, DoneMessage
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder
+if TYPE_CHECKING:
+    from sqltui.widget_builder.selector import WidgetSelector
+
+
+class RelationshipInstanceRemoved(Message):
+    def __init__(self, instance_index: int) -> None:
+        super().__init__()
+        self.instance_index = instance_index
+
+
+class InstanceWidget(Horizontal):
+    def __init__(self, index: int, text: str, **kwargs):
+        super().__init__(**kwargs)
+        self.index = index
+        self.text = text
+
+    def compose(self) -> ComposeResult:
+        yield Label(self.text)
+        yield Button('X', classes='remove_btn')
+
+    @on(Button.Pressed, ".remove_btn")
+    def handle_remove_btn(self, _event: Button.Pressed) -> None:
+        self.post_message(RelationshipInstanceRemoved(self.index))
+
+
+class RelationshipManyWidget(Vertical):
+    DEFAULT_CSS = """
+        RelationshipManyWidget {
+            height: auto;
+        }
+        RelationshipManyWidget ListView {
+            height: auto;
+            /* Optional: cap height so it scrolls if the list gets long */
+            /* max-height: 10; */
+        }
+        RelationshipManyWidget Horizontal {
+            height: auto;
+        }
+        InstanceWidget {
+            height: auto;
+        }
+        """
+
+    def __init__(self, field_info: TuiFieldInfo, selector: WidgetSelector, **kwargs):
+        super().__init__(**kwargs)
+        self.field_info = field_info
+        if self.field_info.current_value is None:
+            self.field_info.current_value = []
+        self.instance_field_infos: dict[str, TuiFieldInfo] | None = None
+        self.add_instance_widget: FieldsInputWidget | None = None
+        self.selector = selector
+
+    def compose(self) -> ComposeResult:
+        instance_widgets = [InstanceWidget(index=i, text=instance.short_repr()) for i, instance in enumerate(self.field_info.current_value)]
+        self.notify(f'found {len(instance_widgets)} instances')
+        yield ListView(*instance_widgets)
+        if self.add_instance_widget is not None:
+            yield self.add_instance_widget
+        yield Button('Add', classes='add_btn')
+
+    @on(RelationshipInstanceRemoved)
+    def handle_instance_removed(self, event: RelationshipInstanceRemoved) -> None:
+        del self.field_info.current_value[event.instance_index]
+        self.refresh(recompose=True)
+        self.focus()
+
+    @on(Button.Pressed, ".add_btn")
+    def handle_add_btn(self, _event: Button.Pressed) -> None:
+        if isinstance(self.field_info.field_type, type(TuiModel)):
+            self.instance_field_infos = get_class_fields(self.field_info.field_type, self.field_info.name)
+            # TODO: remove field infos, that are mirroring this relationship
+            assert self.instance_field_infos is not None
+            self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
+        else:
+            self.notify(f'Cannot add instance of type {self.field_info.field_type.__name__}', severity='error')
+        self.refresh(recompose=True)
+
+    @on(DoneMessage)
+    def handle_instance_values_filled(self, event: DoneMessage) -> None:
+        # TODO
+        pass
+
+
+class RelationshipManyBuilder(WidgetBuilder):
+    def name(self) -> str:
+        return 'Edit'
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return field_info.relationship_type == RelationshipType.MANY
+
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
+        return RelationshipManyWidget(field_info, selector)

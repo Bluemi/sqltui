@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from textual import on
 from textual.app import ComposeResult
@@ -10,6 +11,9 @@ from textual.widgets import DirectoryTree, Button, TextArea
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
+
+if TYPE_CHECKING:
+    from sqltui.widget_builder.selector import WidgetSelector
 
 
 class SimpleTextWidget(Horizontal):
@@ -42,7 +46,7 @@ class SimpleTextBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return SimpleTextWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
@@ -113,7 +117,7 @@ class LoadTextFromFileBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Load File'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return LoadTextFromFileWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:

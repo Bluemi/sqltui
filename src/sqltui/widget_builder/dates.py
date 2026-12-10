@@ -1,3 +1,4 @@
+from typing import TYPE_CHECKING
 import calendar
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
@@ -12,6 +13,8 @@ from textual.validation import Function, Validator, ValidationResult
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
+if TYPE_CHECKING:
+    from sqltui.widget_builder.selector import WidgetSelector
 
 DATETIME_FORMAT = '%d.%m.%Y %H:%M'
 TEMPLATE = '09.09.9999 09:09'
@@ -149,7 +152,7 @@ class SelectDateBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Choose'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return SelectDateWidget(field_info, date_options=self.options)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
@@ -191,7 +194,7 @@ class SimpleDateBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Date'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return SimpleDateWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:

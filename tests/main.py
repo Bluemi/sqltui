@@ -18,13 +18,12 @@ class Event(TuiModel, table=True):
 
     is_public: bool = Field(title='Is Public')
 
-    # visitors: list[User] = Relationship(back_populates='event')
+    visitors: list[User] = Relationship(back_populates='event')
 
     def short_repr(self) -> str:
         return f'{self.title} - {format_datetime(self.start_date)}'
 
 
-'''
 class User(TuiModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
@@ -34,7 +33,6 @@ class User(TuiModel, table=True):
 
     def short_repr(self) -> str:
         return self.name
-'''
 
 
 def main_build():

@@ -49,7 +49,7 @@ class WidgetBuilder(ABC):
         return res
 
     @abstractmethod
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: 'WidgetSelector') -> Widget:
         ...
 
 
@@ -71,5 +71,5 @@ class CustomWidgetBuilder(WidgetBuilder):
     def can_load(self, field_info: TuiFieldInfo) -> bool:
         return self.matcher(field_info)
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: 'WidgetSelector') -> Widget:
         return self.build_func(field_info)

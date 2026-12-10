@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, TYPE_CHECKING
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal
@@ -7,6 +7,9 @@ from textual.widgets import Input
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import FieldLoadDone, WidgetBuilder, split_types
+
+if TYPE_CHECKING:
+    from sqltui.widget_builder.selector import WidgetSelector
 
 
 class SimpleNumberWidget(Horizontal):
@@ -61,7 +64,7 @@ class SimpleNumberBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 
-    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         number_type = 'number' if float in split_types(field_info.field_type) else 'int'
         return SimpleNumberWidget(field_info, number_type)
 
