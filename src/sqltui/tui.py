@@ -22,31 +22,30 @@ class DisplayFieldWidget(Widget):
         self.displayer = displayer
         self.field_info = field_info
         self.field_loaders = field_loaders
-        self.custom_widget: Widget | None = None
+        self.custom_builder: WidgetBuilder | None = None
 
     def compose(self) -> ComposeResult:
         with Vertical():
             with Horizontal():
                 yield Label(self.field_info.name)
-                if self.custom_widget is None:
+                if self.custom_builder is None:
                     for index, field_loader in enumerate(self.field_loaders):
                         yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
-            if self.custom_widget is None:
+            if self.custom_builder is None:
                 yield self.displayer.build_widget(self.field_info)
             else:
-                yield self.custom_widget
+                yield self.custom_builder.build_widget(self.field_info)
             yield Rule()
 
     @on(Button.Pressed, ".load-btn")
     def handle_load_btn(self, event: Button.Pressed) -> None:
         loader_index = int((event.button.id or '').removeprefix("load-btn-"))
-        loader = self.field_loaders[loader_index]
-        self.custom_widget = loader.build_widget(self.field_info)
+        self.custom_builder = self.field_loaders[loader_index]
         self.refresh(recompose=True)
 
     @on(FieldLoadDone)
     def handle_field_update(self, _event: FieldLoadDone) -> None:
-        self.custom_widget = None
+        self.custom_builder = None
         self.refresh(recompose=True)
 
 

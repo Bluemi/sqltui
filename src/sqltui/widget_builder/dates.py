@@ -61,7 +61,11 @@ def _format_option(dt: datetime) -> str:
 
 class SelectDateWidget(Horizontal):
     DEFAULT_CSS = """
-    SimpleDateWidget Input.-invalid {
+    SelectDateWidget {
+        height: auto;
+    }
+
+    SelectDateWidget Input.-invalid {
         border: tall red;
     }
     """
@@ -153,10 +157,14 @@ class SelectDateBuilder(WidgetBuilder):
 
 class SimpleDateWidget(Horizontal):
     DEFAULT_CSS = """
-     SimpleDateInputWidget Input.-invalid {
-         border: tall red;
-     }
-     """
+    SimpleDateWidget {
+        height: auto;
+    }
+
+    SimpleDateWidget Input.-invalid {
+        border: tall red;
+    }
+    """
 
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
         super().__init__(**kwargs)
