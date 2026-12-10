@@ -39,6 +39,8 @@ class RelationshipManyWidget(Vertical):
     DEFAULT_CSS = """
         RelationshipManyWidget {
             height: auto;
+            border-left: solid $primary;
+            padding-left: 2;
         }
         RelationshipManyWidget ListView {
             height: auto;
@@ -70,7 +72,8 @@ class RelationshipManyWidget(Vertical):
         yield ListView(*instance_widgets)
         if self.add_instance_widget is not None:
             yield self.add_instance_widget
-        yield Button('Add', classes='add_btn')
+        else:
+            yield Button('Add', classes='add_btn')
 
     @on(RelationshipInstanceRemoved)
     def handle_instance_removed(self, event: RelationshipInstanceRemoved) -> None:
@@ -119,6 +122,8 @@ class RelationshipSingleWidget(Vertical):
     DEFAULT_CSS = """
         RelationshipSingleWidget {
             height: auto;
+            border-left: solid $primary;
+            padding-left: 2;
         }
         RelationshipSingleWidget ListView {
             height: auto;
@@ -128,11 +133,10 @@ class RelationshipSingleWidget(Vertical):
         RelationshipSingleWidget Horizontal {
             height: auto;
         }
-        InstanceWidget {
-            height: auto;
-        }
         FieldsInputWidget {
             height: auto;
+            border-left: solid $primary;
+            padding-left: 1;
         }
         """
 

@@ -122,7 +122,6 @@ class FieldsInputWidget(Widget):
     def compose(self) -> ComposeResult:
         self.widgets = {name: create_display_widget(field_info, self.loaders) for name, field_info in self.fields.items()}
         yield from self.widgets.values()
-        yield Rule()
         yield Button('Done', id="done_btn")
 
     @on(Button.Pressed, "#done_btn")
