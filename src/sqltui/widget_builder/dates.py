@@ -4,10 +4,9 @@ from datetime import date, datetime, time, timedelta
 
 from textual import on
 from textual.app import ComposeResult
-from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widget import Widget
-from textual.widgets import Input, RadioButton, RadioSet
+from textual.widgets import Input, Select
 from textual.validation import Function, Validator, ValidationResult
 
 from sqltui.model import TuiFieldInfo
@@ -42,30 +41,13 @@ def _create_input(value: datetime | None = None) -> Input:
 class DateTimeValidator(Validator):
     def validate(self, value: str) -> ValidationResult:
         try:
-            datetime.strptime(value.strip(), DATETIME_FORMAT)
+            datetime.strptime(value, DATETIME_FORMAT)
             return self.success()
         except ValueError:
             return self.failure(f"Expected format: {DATETIME_FORMAT}")
 
 
-class VimRadioSet(RadioSet):
-    BINDINGS = [
-        Binding("j", "next_button", "Next", show=False),
-        Binding("k", "previous_button", "Previous", show=False),
-    ]
-
-
-def _format_option(dt: datetime) -> str:
-    return dt.strftime(f"%a {DATETIME_FORMAT}")
-
-
 class SelectDateWidget(Horizontal):
-    DEFAULT_CSS = """
-    SimpleDateWidget Input.-invalid {
-        border: tall red;
-    }
-    """
-
     def __init__(
         self,
         field_info: TuiFieldInfo,
@@ -75,66 +57,55 @@ class SelectDateWidget(Horizontal):
         super().__init__(**kwargs)
         self.field_info = field_info
         self.date_options = date_options
-        self._options: list[datetime | None] = []
 
-    def _make_input(self) -> Input:
-        initial = (
-            self.field_info.current_value.strftime(DATETIME_FORMAT)
-            if self.field_info.current_value
-            else ""
-        )
-        return Input(
-            value=initial,
+    def compose(self) -> ComposeResult:
+        current: datetime | None = self.field_info.current_value
+
+        if self.date_options is not None:
+            dates = self.date_options()
+            options = []
+            for dt in dates:
+                options.append((dt.strftime(f"%a {DATETIME_FORMAT}"), dt))
+            if current is not None and current not in dates:
+                options.insert(
+                    0,
+                    (f"{current.strftime(f'%a {DATETIME_FORMAT}')} -- current date", current),
+                )
+            options.append(("Custom...", CUSTOM_OPTION))
+
+            yield Select(
+                options,
+                value=current if current is not None else Select.NULL,
+                id="date_select",
+            )
+
+        initial_text = current.strftime(DATETIME_FORMAT) if current is not None else ""
+        date_input = Input(
+            initial_text,
             placeholder=DATETIME_FORMAT,
             validators=[DateTimeValidator()],
             id="date_input",
         )
+        if self.date_options is not None:
+            date_input.display = False
+        yield date_input
 
-    def compose(self) -> ComposeResult:
-        if self.date_options is None:
-            yield self._make_input()
-            return
-
-        options = list(self.date_options())
-        current = self.field_info.current_value
-        buttons: list[RadioButton] = []
-        self._options = []
-
-        if current is not None and current not in options:
-            self._options.append(current)
-            buttons.append(
-                RadioButton(f"{_format_option(current)} -- current date", value=True)
-            )
-
-        for dt in options:
-            self._options.append(dt)
-            buttons.append(RadioButton(_format_option(dt), value=(dt == current)))
-
-        self._options.append(None)
-        buttons.append(RadioButton("Custom"))
-
-        yield VimRadioSet(*buttons, id="date_radio")
-
-    @on(RadioSet.Changed, "#date_radio")
-    def handle_radio_change(self, event: RadioSet.Changed) -> None:
-        selected = self._options[event.radio_set.pressed_index]
-        if selected is None:
-            event.radio_set.remove()
-            date_input = self._make_input()
-            self.mount(date_input)
-            self.call_after_refresh(date_input.focus)
-        else:
-            self.field_info.current_value = selected
+    @on(Select.Changed, "#date_select")
+    def handle_select_change(self, event: Select.Changed) -> None:
+        if event.value == CUSTOM_OPTION:
+            self.query_one("#date_select", Select).display = False
+            date_input = self.query_one("#date_input", Input)
+            date_input.display = True
+            date_input.focus()
+        elif isinstance(event.value, datetime):
+            self.field_info.current_value = event.value
             self.post_message(FieldLoadDone(self.field_info))
 
     @on(Input.Changed, "#date_input")
     def handle_input_change(self, event: Input.Changed) -> None:
         if event.validation_result and event.validation_result.is_valid:
-            self.field_info.current_value = datetime.strptime(
-                event.value.strip(), DATETIME_FORMAT
-            )
+            self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
             self.post_message(FieldLoadDone(self.field_info))
-
 
 class SelectDateBuilder(WidgetBuilder):
     def __init__(self, options: Callable[[], list[datetime]] | None = None):
@@ -153,10 +124,14 @@ class SelectDateBuilder(WidgetBuilder):
 
 class SimpleDateWidget(Horizontal):
     DEFAULT_CSS = """
-     SimpleDateInputWidget Input.-invalid {
-         border: tall red;
-     }
-     """
+    SimpleDateWidget {
+        height: auto;
+    }
+
+    SimpleDateWidget Input.-invalid {
+        border: tall red;
+    }
+    """
 
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
         super().__init__(**kwargs)
@@ -176,6 +151,7 @@ class SimpleDateWidget(Horizontal):
     def handle_date_change(self, event: Input.Changed) -> None:
         if event.validation_result and event.validation_result.is_valid:
             self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
+            self.post_message(FieldLoadDone(self.field_info))
 
 
 class SimpleDateBuilder(WidgetBuilder):
