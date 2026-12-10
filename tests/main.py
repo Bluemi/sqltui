@@ -12,10 +12,9 @@ class Event(TuiModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
     title: str = Field()
-    description: str = Field()
+    price: int = Field()
     desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
-    # start_date: datetime = Field()
-    # price: int | None
+    start_date: datetime = Field()
 
     # visitors: List[User] = Relationship(back_populates='event')
 

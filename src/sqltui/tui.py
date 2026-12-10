@@ -1,7 +1,7 @@
 from textual import on
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, Widget
-from textual.widgets import Button, Label
+from textual.widgets import Button, Label, Rule
 
 from .model import TuiFieldInfo
 from .widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
@@ -35,6 +35,7 @@ class DisplayFieldWidget(Widget):
                 yield self.displayer.build_widget(self.field_info)
             else:
                 yield self.custom_widget
+            yield Rule()
 
     @on(Button.Pressed, ".load-btn")
     def handle_load_btn(self, event: Button.Pressed) -> None:

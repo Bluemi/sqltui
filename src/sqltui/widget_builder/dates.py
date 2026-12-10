@@ -2,10 +2,147 @@ import calendar
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 
+from textual import on
+from textual.app import ComposeResult
+from textual.containers import Horizontal
+from textual.widget import Widget
+from textual.widgets import Input, Select
+from textual.validation import Function
+
+from sqltui.model import TuiFieldInfo
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
+
 DATETIME_FORMAT = '%d.%m.%Y %H:%M'
 
 def format_datetime(dt: datetime) -> str:
     return dt.strftime(DATETIME_FORMAT)
+
+CUSTOM_OPTION = "__custom__"
+
+
+def _is_valid_datetime(value: str) -> bool:
+    try:
+        datetime.strptime(value, DATETIME_FORMAT)
+        return True
+    except ValueError:
+        return False
+
+
+def _create_input(value: datetime | None = None) -> Input:
+    initial = value.strftime(DATETIME_FORMAT) if value else ""
+    return Input(
+        value=initial,
+        placeholder=DATETIME_FORMAT,
+        validators=[Function(_is_valid_datetime, f"Expected {DATETIME_FORMAT}")],
+        id="date_input",
+    )
+
+
+class SelectDateWidget(Horizontal):
+    def __init__(
+        self,
+        field_info: TuiFieldInfo,
+        date_options: Callable[[], list[datetime]] | None = None,
+        **kwargs,
+    ):
+        super().__init__(**kwargs)
+        self.field_info = field_info
+        self._options = date_options() if date_options is not None else None
+
+    def compose(self) -> ComposeResult:
+        current: datetime | None = self.field_info.current_value
+
+        if self._options is None:
+            yield _create_input(current)
+            return
+
+        if current is not None and current not in self._options:
+            yield _create_input(current)
+            return
+
+        select_options: list[tuple[str, datetime | str]] = [
+            *((dt.strftime(f"%a {DATETIME_FORMAT}"), dt) for dt in self._options),
+            ("Custom...", CUSTOM_OPTION),
+        ]
+
+        yield Select(
+            select_options,
+            value=current if current is not None else Select.NULL,
+            allow_blank=True,
+            id="date_select",
+        )
+
+    @on(Select.Changed, "#date_select")
+    async def handle_select_change(self, event: Select.Changed) -> None:
+        if event.value == CUSTOM_OPTION:
+            await event.select.remove()
+            date_input = _create_input(self.field_info.current_value or datetime.now())
+            await self.mount(date_input)
+            date_input.focus()
+        elif isinstance(event.value, datetime):
+            self.field_info.current_value = event.value
+            self.post_message(FieldLoadDone(self.field_info))
+        else:
+            self.field_info.current_value = None
+
+    @on(Input.Changed, "#date_input")
+    def handle_input_change(self, event: Input.Changed) -> None:
+        if event.validation_result and event.validation_result.is_valid:
+            self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
+            self.post_message(FieldLoadDone(self.field_info))
+
+
+class SelectDateBuilder(WidgetBuilder):
+    def __init__(self, options: Callable[[], list[datetime]] | None = None):
+        super().__init__()
+        self.options = options
+
+    def name(self) -> str:
+        return 'Choose'
+
+    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+        return SelectDateWidget(field_info, date_options=self.options)
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return field_info.field_type == datetime
+
+
+class SimpleDateWidget(Horizontal):
+    DEFAULT_CSS = """
+     SimpleDateInputWidget Input.-invalid {
+         border: tall red;
+     }
+     """
+
+    def __init__(self, field_info: TuiFieldInfo, **kwargs):
+        super().__init__(**kwargs)
+        self.field_info = field_info
+
+    def compose(self) -> ComposeResult:
+        current: datetime | None = self.field_info.current_value
+        initial = current.strftime(DATETIME_FORMAT) if current else ""
+        yield Input(
+            value=initial,
+            placeholder=DATETIME_FORMAT,
+            validators=[Function(_is_valid_datetime, f"Expected {DATETIME_FORMAT}")],
+            id="date_input",
+        )
+
+    @on(Input.Changed, "#date_input")
+    def handle_date_change(self, event: Input.Changed) -> None:
+        if event.validation_result and event.validation_result.is_valid:
+            self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
+
+
+class SimpleDateBuilder(WidgetBuilder):
+    def name(self) -> str:
+        return 'Date'
+
+    def build_widget(self, field_info: TuiFieldInfo) -> Widget:
+        return SimpleDateWidget(field_info)
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return field_info.field_type == datetime
 
 
 type DaySpec = calendar.Day | int | str
