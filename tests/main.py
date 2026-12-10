@@ -41,7 +41,7 @@ def main_build():
 
     event = build(Event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
-    print(event)
+    print(event, event.visitors)
 
     # with Session(engine) as session :
     #     session.add(event)

@@ -1,4 +1,3 @@
-import sys
 from typing import TYPE_CHECKING
 
 from textual import on
@@ -68,7 +67,6 @@ class RelationshipManyWidget(Vertical):
 
     def compose(self) -> ComposeResult:
         instance_widgets = [ListItem(InstanceWidget(index=i, text=instance.short_repr())) for i, instance in enumerate(self.field_info.current_value)]
-        self.notify(f'found {len(instance_widgets)} instances')
         yield ListView(*instance_widgets)
         if self.add_instance_widget is not None:
             yield self.add_instance_widget

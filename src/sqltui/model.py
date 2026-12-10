@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
+from pydantic_core import PydanticUndefined
 from sqlalchemy import inspect
 from sqlmodel import SQLModel
 from sqlmodel.main import FieldInfo
@@ -48,6 +49,8 @@ class TuiModel(SQLModel, ABC):
             if _is_primary_key(field):
                 continue
             if name in exclude:
+                continue
+            if getattr(field, "foreign_key", PydanticUndefined) not in (None, PydanticUndefined):
                 continue
 
             fn = f'{name_prefix}.{name}' if name_prefix else name
