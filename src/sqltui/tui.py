@@ -1,10 +1,11 @@
-from typing import Any, Dict, List
+from typing import Any
 
 from textual.app import App, ComposeResult
-from textual.containers import Widget, Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, Widget
 from textual.widgets import Button, Label
 
-from .loaders.baseloader import FieldLoader
+from .widget_builder.base_widget_builder import WidgetBuilder
+from .widget_builder.selector import WidgetSelector
 from .model import TuiFieldInfo
 
 
@@ -17,8 +18,9 @@ class DisplayFieldWidget(Widget):
         }
         """
 
-    def __init__(self, field_info: TuiFieldInfo, field_loaders: List[FieldLoader], **kwargs):
+    def __init__(self, field_info: TuiFieldInfo, displayer: WidgetBuilder, field_loaders: list[WidgetBuilder], **kwargs):
         super().__init__(**kwargs)
+        self.displayer = displayer
         self.field_info = field_info
         self.field_loaders = field_loaders
 
@@ -28,19 +30,31 @@ class DisplayFieldWidget(Widget):
                 yield Label(self.field_info.name)
                 for field_loader in self.field_loaders:
                     yield Button(field_loader.name(), compact=True)
-            yield Label(str(self.field_info.current_value))
+            yield self.displayer.build_input_widget(self.field_info)
 
 
-def create_display_widget(field_info: TuiFieldInfo, loaders: List[FieldLoader]) -> Widget:
-    field_loaders = [l for l in loaders if l.can_load(field_info)]
-    return DisplayFieldWidget(field_info, field_loaders)
+class FallbackDisplayer(WidgetBuilder):
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return True
+
+    def name(self) -> str:
+        return 'Fallback Displayer'
+
+    def build_input_widget(self, field_info: TuiFieldInfo) -> Widget:
+        return Label(str(field_info.current_value))
 
 
-class FieldInputApp(App[Dict[str, Any]]):
-    def __init__(self, fields: Dict[str, TuiFieldInfo], loaders: List[FieldLoader]):
+def create_display_widget(field_info: TuiFieldInfo, loaders: WidgetSelector) -> Widget:
+    field_loaders = [l for l in loaders.field_loader if l.can_load(field_info)]
+    displayer = next((d for d in loaders.displayer if d.can_load(field_info)), None)
+    return DisplayFieldWidget(field_info, displayer or FallbackDisplayer(), field_loaders)
+
+
+class FieldInputApp(App[dict[str, Any]]):
+    def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector):
         super().__init__()
         self.fields = fields
-        self.widgets: Dict[str, Widget] = {}
+        self.widgets: dict[str, Widget] = {}
         self.loaders = loaders
 
     def compose(self) -> ComposeResult:

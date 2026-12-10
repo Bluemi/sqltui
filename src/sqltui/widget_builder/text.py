@@ -3,7 +3,7 @@ from textual.containers import Horizontal
 from textual.widget import Widget
 from textual.widgets import Input
 
-from sqltui.loaders.baseloader import FieldLoader
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder
 from sqltui.model import TuiFieldInfo
 
 
@@ -16,7 +16,7 @@ class SimpleTextWidget(Horizontal):
         yield Input(self.field_info.current_value or '', placeholder=self.field_info.name)
 
 
-class SimpleTextLoader(FieldLoader[str]):
+class SimpleTextBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 

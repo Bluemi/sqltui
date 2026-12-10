@@ -1,7 +1,5 @@
-from typing import List
 
-from .loaders.baseloader import FieldLoader
-from .loaders.text import SimpleTextLoader
+from .widget_builder.selector import WidgetSelector
 from .model import TuiModel, get_class_fields
 from .tui import FieldInputApp
 
@@ -11,20 +9,14 @@ class _BuildMeta:
         self.parent_field_name = ''
 
 
-def build_default_loaders() -> List[FieldLoader]:
-    return [
-        SimpleTextLoader(),
-    ]
-
-
 def build[T: TuiModel](
         cls_or_instance: type[T] | T,
-        loaders: List[FieldLoader] | None = None,
+        loaders: WidgetSelector | None = None,
         _meta: _BuildMeta | None = None
 ) -> T:
     _meta = _meta or _BuildMeta()
 
-    loaders = loaders or build_default_loaders()
+    loaders = loaders or WidgetSelector.default()
 
     field_infos = get_class_fields(cls_or_instance, _meta.parent_field_name)
 

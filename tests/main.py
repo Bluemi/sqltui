@@ -40,7 +40,7 @@ def main_build():
     # engine = create_engine("sqlite:///database.db")
     # SQLModel.metadata.create_all(engine)
 
-    event = build(Event)  # , loaders={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
+    event = build(Event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
     print(event)
 

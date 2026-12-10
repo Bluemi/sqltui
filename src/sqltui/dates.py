@@ -1,7 +1,6 @@
 import calendar
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
-from typing import TypeAlias
 
 DATETIME_FORMAT = '%d.%m.%Y %H:%M'
 
@@ -9,10 +8,10 @@ def format_datetime(dt: datetime) -> str:
     return dt.strftime(DATETIME_FORMAT)
 
 
-DaySpec: TypeAlias = calendar.Day | int | str
-TimeSpec: TypeAlias = time | tuple[int, int] | str
-Slot: TypeAlias = tuple[DaySpec, TimeSpec]
-BoundSpec: TypeAlias = int | date | tuple[int, int, int] | str
+type DaySpec = calendar.Day | int | str
+type TimeSpec = time | tuple[int, int] | str
+type Slot = tuple[DaySpec, TimeSpec]
+type BoundSpec = int | date | tuple[int, int, int] | str
 
 _DAY_MAP: dict[str, int] = {
     "mo": 0, "mon": 0, "monday": 0,
@@ -37,6 +36,7 @@ def _parse_day(day: DaySpec) -> int:
         if key in _DAY_MAP:
             return _DAY_MAP[key]
         raise ValueError(f"Unknown weekday string: {day!r}")
+    # noinspection unreachable-code
     raise TypeError(f"Unsupported day type: {type(day).__name__}")
 
 
@@ -76,7 +76,7 @@ def weekly(
 
     Args:
         *slots: One or more ``(day, time)`` tuples defining weekly occurrences.
-            - ``day``: ``calendar.Day``, ``int`` (0=Monday .. 6=Sunday), or ``str``
+            - ``day``: ``calendar.Day``, ``int`` (0=Monday ... 6=Sunday), or ``str``
               (e.g. ``"monday"``, ``"mon"``, ``"mo"``, case-insensitive).
             - ``time``: ``datetime.time``, ``(hour, minute)`` tuple, or ``str``
               (e.g. ``"9:30"``).
@@ -111,7 +111,9 @@ def weekly(
 
     def _generate() -> list[datetime]:
         now = datetime.now()
+        # noinspection bad-argument-type
         start_dt = now + timedelta(weeks=start) if static_start is None else static_start
+        # noinspection bad-argument-type
         end_dt = now + timedelta(weeks=end) if static_end is None else static_end
 
         if start_dt > end_dt:
