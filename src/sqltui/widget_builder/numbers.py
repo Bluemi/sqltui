@@ -6,7 +6,7 @@ from textual.widget import Widget
 from textual.widgets import Input
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import FieldLoadDone, WidgetBuilder
+from sqltui.widget_builder.base_widget_builder import FieldLoadDone, WidgetBuilder, split_types
 
 
 class SimpleNumberWidget(Horizontal):
@@ -62,8 +62,8 @@ class SimpleNumberBuilder(WidgetBuilder):
         return 'Edit'
 
     def build_widget(self, field_info: TuiFieldInfo) -> Widget:
-        # noinspection bad-argument-type
-        return SimpleNumberWidget(field_info, self.number_type)
+        number_type = 'number' if float in split_types(field_info.field_type) else 'int'
+        return SimpleNumberWidget(field_info, number_type)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
         number_types: set[type] = {float, int}
