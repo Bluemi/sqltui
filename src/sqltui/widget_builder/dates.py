@@ -4,10 +4,11 @@ from datetime import date, datetime, time, timedelta
 
 from textual import on
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widget import Widget
-from textual.widgets import Input, Select
-from textual.validation import Function
+from textual.widgets import Input, RadioButton, RadioSet
+from textual.validation import Function, Validator, ValidationResult
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
@@ -38,7 +39,29 @@ def _create_input(value: datetime | None = None) -> Input:
     )
 
 
+class DateTimeValidator(Validator):
+    def validate(self, value: str) -> ValidationResult:
+        try:
+            datetime.strptime(value.strip(), DATETIME_FORMAT)
+            return self.success()
+        except ValueError:
+            return self.failure(f"Expected format: {DATETIME_FORMAT}")
+
+
+class VimRadioSet(RadioSet):
+    BINDINGS = [
+        Binding("j", "next_button", "Next", show=False),
+        Binding("k", "previous_button", "Previous", show=False),
+    ]
+
+
 class SelectDateWidget(Horizontal):
+    DEFAULT_CSS = """
+    SimpleDateWidget Input.-invalid {
+        border: tall red;
+    }
+    """
+
     def __init__(
         self,
         field_info: TuiFieldInfo,
@@ -47,48 +70,68 @@ class SelectDateWidget(Horizontal):
     ):
         super().__init__(**kwargs)
         self.field_info = field_info
-        self._options = date_options() if date_options is not None else None
+        self.date_options = date_options
+        self._options: list[datetime | None] = []
 
-    def compose(self) -> ComposeResult:
-        current: datetime | None = self.field_info.current_value
+    def _format_option(self, dt: datetime) -> str:
+        return dt.strftime(f"%a {DATETIME_FORMAT}")
 
-        if self._options is None:
-            yield _create_input(current)
-            return
-
-        if current is not None and current not in self._options:
-            yield _create_input(current)
-            return
-
-        select_options: list[tuple[str, datetime | str]] = [
-            *((dt.strftime(f"%a {DATETIME_FORMAT}"), dt) for dt in self._options),
-            ("Custom...", CUSTOM_OPTION),
-        ]
-
-        yield Select(
-            select_options,
-            value=current if current is not None else Select.NULL,
-            allow_blank=True,
-            id="date_select",
+    def _make_input(self) -> Input:
+        initial = (
+            self.field_info.current_value.strftime(DATETIME_FORMAT)
+            if self.field_info.current_value
+            else ""
+        )
+        return Input(
+            value=initial,
+            placeholder=DATETIME_FORMAT,
+            validators=[DateTimeValidator()],
+            id="date_input",
         )
 
-    @on(Select.Changed, "#date_select")
-    async def handle_select_change(self, event: Select.Changed) -> None:
-        if event.value == CUSTOM_OPTION:
-            await event.select.remove()
-            date_input = _create_input(self.field_info.current_value or datetime.now())
-            await self.mount(date_input)
-            date_input.focus()
-        elif isinstance(event.value, datetime):
-            self.field_info.current_value = event.value
-            self.post_message(FieldLoadDone(self.field_info))
+    def compose(self) -> ComposeResult:
+        if self.date_options is None:
+            yield self._make_input()
+            return
+
+        options = list(self.date_options())
+        current = self.field_info.current_value
+        buttons: list[RadioButton] = []
+        self._options = []
+
+        if current is not None and current not in options:
+            self._options.append(current)
+            buttons.append(
+                RadioButton(f"{self._format_option(current)} -- current date", value=True)
+            )
+
+        for dt in options:
+            self._options.append(dt)
+            buttons.append(RadioButton(self._format_option(dt), value=(dt == current)))
+
+        self._options.append(None)
+        buttons.append(RadioButton("Custom"))
+
+        yield VimRadioSet(*buttons, id="date_radio")
+
+    @on(RadioSet.Changed, "#date_radio")
+    def handle_radio_change(self, event: RadioSet.Changed) -> None:
+        selected = self._options[event.radio_set.pressed_index]
+        if selected is None:
+            event.radio_set.remove()
+            date_input = self._make_input()
+            self.mount(date_input)
+            self.call_after_refresh(date_input.focus)
         else:
-            self.field_info.current_value = None
+            self.field_info.current_value = selected
+            self.post_message(FieldLoadDone(self.field_info))
 
     @on(Input.Changed, "#date_input")
     def handle_input_change(self, event: Input.Changed) -> None:
         if event.validation_result and event.validation_result.is_valid:
-            self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
+            self.field_info.current_value = datetime.strptime(
+                event.value.strip(), DATETIME_FORMAT
+            )
             self.post_message(FieldLoadDone(self.field_info))
 
 
