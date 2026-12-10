@@ -7,13 +7,14 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widget import Widget
-from textual.widgets import Input, RadioButton, RadioSet
+from textual.widgets import RadioButton, RadioSet, MaskedInput
 from textual.validation import Function, Validator, ValidationResult
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
 
 DATETIME_FORMAT = '%d.%m.%Y %H:%M'
+TEMPLATE = '09.09.9999 09:09'
 
 def format_datetime(dt: datetime) -> str:
     return dt.strftime(DATETIME_FORMAT)
@@ -29,11 +30,11 @@ def _is_valid_datetime(value: str) -> bool:
         return False
 
 
-def _create_input(value: datetime | None = None) -> Input:
+def _create_input(value: datetime | None = None) -> MaskedInput:
     initial = value.strftime(DATETIME_FORMAT) if value else ""
-    return Input(
+    return MaskedInput(
         value=initial,
-        placeholder=DATETIME_FORMAT,
+        template=TEMPLATE,
         validators=[Function(_is_valid_datetime, f"Expected {DATETIME_FORMAT}")],
         id="date_input",
     )
@@ -81,15 +82,15 @@ class SelectDateWidget(Horizontal):
         self.date_options = date_options
         self._options: list[datetime | None] = []
 
-    def _make_input(self) -> Input:
+    def _make_input(self) -> MaskedInput:
         initial = (
             self.field_info.current_value.strftime(DATETIME_FORMAT)
             if self.field_info.current_value
             else ""
         )
-        return Input(
+        return MaskedInput(
             value=initial,
-            placeholder=DATETIME_FORMAT,
+            template=TEMPLATE,
             validators=[DateTimeValidator()],
             id="date_input",
         )
@@ -131,8 +132,8 @@ class SelectDateWidget(Horizontal):
             self.field_info.current_value = selected
             self.post_message(FieldLoadDone(self.field_info))
 
-    @on(Input.Changed, "#date_input")
-    def handle_input_change(self, event: Input.Changed) -> None:
+    @on(MaskedInput.Changed, "#date_input")
+    def handle_input_change(self, event: MaskedInput.Changed) -> None:
         if event.validation_result and event.validation_result.is_valid:
             self.field_info.current_value = datetime.strptime(
                 event.value.strip(), DATETIME_FORMAT
@@ -161,7 +162,7 @@ class SimpleDateWidget(Horizontal):
         height: auto;
     }
 
-    SimpleDateWidget Input.-invalid {
+    SimpleDateWidget MaskedInput.-invalid {
         border: tall red;
     }
     """
@@ -173,15 +174,15 @@ class SimpleDateWidget(Horizontal):
     def compose(self) -> ComposeResult:
         current: datetime | None = self.field_info.current_value
         initial = current.strftime(DATETIME_FORMAT) if current else ""
-        yield Input(
+        yield MaskedInput(
             value=initial,
-            placeholder=DATETIME_FORMAT,
+            template=TEMPLATE,
             validators=[Function(_is_valid_datetime, f"Expected {DATETIME_FORMAT}")],
             id="date_input",
         )
 
-    @on(Input.Changed, "#date_input")
-    def handle_date_change(self, event: Input.Changed) -> None:
+    @on(MaskedInput.Changed, "#date_input")
+    def handle_date_change(self, event: MaskedInput.Changed) -> None:
         if event.validation_result and event.validation_result.is_valid:
             self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
 

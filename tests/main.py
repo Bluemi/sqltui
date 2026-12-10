@@ -11,13 +11,12 @@ from sqltui import build, TuiModel, MultiLangStr, format_datetime
 class Event(TuiModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
-    title: str = Field()
-    price: int = Field()
-    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
-    start_date: datetime = Field()
+    title: str = Field(title='Title')
+    price: int = Field(title='Event Price')
+    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)), title='Description')
+    start_date: datetime = Field(title='Start Date')
 
-    is_public: bool = Field()
-    # sub_event_names: list[str] = Field()
+    is_public: bool = Field(title='Is Public')
 
     # visitors: List[User] = Relationship(back_populates='event')
 

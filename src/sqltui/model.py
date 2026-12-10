@@ -17,10 +17,14 @@ class RelationshipType(Enum):
 @dataclass
 class TuiFieldInfo:
     name: str
+    title: str | None
     full_name: str
     field_type: type
     relationship_type: RelationshipType
     current_value: Any
+
+    def get_title(self) -> str:
+        return self.title or self.name
 
 
 class TuiModel(SQLModel, ABC):
@@ -52,18 +56,23 @@ class TuiModel(SQLModel, ABC):
                 full_name=fn,
                 field_type=field_type,
                 relationship_type=RelationshipType.NONE,
-                current_value=None
+                current_value=None,
+                title=field.title
             )
 
         for name, rel_prop in inspect(cls).relationships.items():
             fn = f'{name_prefix}.{name}' if name_prefix else name
+            title = rel_prop.info.get("title", name)
+            if not isinstance(title, str):
+                title = None
 
             fields[name] = TuiFieldInfo(
                 name=name,
                 full_name=fn,
                 field_type=rel_prop.mapper.class_,
                 relationship_type=RelationshipType.MANY if rel_prop.uselist else RelationshipType.SINGLE,
-                current_value=None
+                current_value=None,
+                title=title
             )
         return fields
 
