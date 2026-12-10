@@ -1,12 +1,14 @@
 import types
-from typing import Union, get_args, get_origin
+from typing import Union, get_args, get_origin, TYPE_CHECKING
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
 from textual.message import Message
 from textual.widget import Widget
 
-from ..model import TuiFieldInfo
+if TYPE_CHECKING:
+    from .selector import WidgetSelector
+    from ..model import TuiFieldInfo
 
 
 class FieldLoadDone(Message):
@@ -61,15 +63,15 @@ class CustomWidgetBuilder(WidgetBuilder):
             build_func: Callable[[TuiFieldInfo], Widget]
     ):
         super().__init__()
-        self.name = name
+        self._name = name
         self.matcher = matcher
         self.build_func = build_func
 
     def name(self) -> str:
-        return self.name
+        return self._name
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
         return self.matcher(field_info)
 
-    def build_widget(self, field_info: TuiFieldInfo, selector: 'WidgetSelector') -> Widget:
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return self.build_func(field_info)

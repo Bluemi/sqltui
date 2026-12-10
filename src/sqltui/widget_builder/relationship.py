@@ -8,8 +8,8 @@ from textual.widget import Widget
 from textual.widgets import ListView, Label, Button
 
 from sqltui.model import TuiFieldInfo, RelationshipType, get_class_fields, TuiModel
-from sqltui.tui import FieldsInputWidget, DoneMessage
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
+from sqltui.widget_builder.fields import DoneMessage, FieldsInputWidget
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
