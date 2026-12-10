@@ -6,13 +6,13 @@ from .widget_builder.selector import WidgetSelector
 
 def build[T: TuiModel](
         cls_or_instance: type[T] | T,
-        loaders: WidgetSelector | None = None,
+        selector: WidgetSelector | None = None,
 ) -> T:
-    loaders = loaders or WidgetSelector.default()
+    selector = selector or WidgetSelector.default()
 
     field_infos = get_class_fields(cls_or_instance, '')
 
-    app = FieldInputApp(field_infos, loaders)
+    app = FieldInputApp(field_infos, selector)
     app.run(headless=False)
 
     if isinstance(cls_or_instance, TuiModel):

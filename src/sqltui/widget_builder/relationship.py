@@ -113,3 +113,58 @@ class RelationshipManyBuilder(WidgetBuilder):
 
     def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         return RelationshipManyWidget(field_info, selector)
+
+
+class RelationshipSingleWidget(Vertical):
+    DEFAULT_CSS = """
+        RelationshipSingleWidget {
+            height: auto;
+        }
+        RelationshipSingleWidget ListView {
+            height: auto;
+            /* Optional: cap height so it scrolls if the list gets long */
+            /* max-height: 10; */
+        }
+        RelationshipSingleWidget Horizontal {
+            height: auto;
+        }
+        InstanceWidget {
+            height: auto;
+        }
+        FieldsInputWidget {
+            height: auto;
+        }
+        """
+
+    def __init__(self, field_info: TuiFieldInfo, selector: WidgetSelector, **kwargs):
+        super().__init__(**kwargs)
+        self.field_info = field_info
+        self.selector = selector
+        assert isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, TuiModel)
+        assert self.field_info.back_populates is not None
+        self.instance_field_infos = get_class_fields(
+            self.field_info.field_type,
+            self.field_info.full_name,
+            exclude={self.field_info.back_populates}
+        )
+        self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
+
+    def compose(self) -> ComposeResult:
+        yield self.add_instance_widget
+
+    @on(DoneMessage)
+    def handle_instance_values_filled(self, event: DoneMessage) -> None:
+        event.stop()
+        data = {name: field_info.current_value for name, field_info in self.instance_field_infos.items()}
+        self.field_info.current_value = self.field_info.field_type(**data)
+
+
+class RelationshipSingleBuilder(WidgetBuilder):
+    def name(self) -> str:
+        return 'Edit'
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return field_info.relationship_type == RelationshipType.SINGLE
+
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
+        return RelationshipSingleWidget(field_info, selector)
