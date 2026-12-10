@@ -30,4 +30,4 @@ class SimpleBoolBuilder(WidgetBuilder):
         return SimpleBoolWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
-        return field_info.field_type == bool
+        return self.can_load_type(field_info, bool)

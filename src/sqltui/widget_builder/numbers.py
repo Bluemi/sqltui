@@ -66,6 +66,5 @@ class SimpleNumberBuilder(WidgetBuilder):
         return SimpleNumberWidget(field_info, self.number_type)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
-        if self.number_type == 'int':
-            return field_info.field_type == int
-        return field_info.field_type in (int, float)
+        number_types: set[type] = {float, int}
+        return self.can_load_type(field_info, int if self.number_type == "int" else number_types)

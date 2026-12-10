@@ -1,3 +1,5 @@
+import types
+from typing import Union, get_args, get_origin
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
@@ -14,6 +16,17 @@ class FieldLoadDone(Message):
         super().__init__()
 
 
+def split_types(tp: type) -> set[type]:
+    origin = get_origin(tp)
+
+    if origin is Union or origin is types.UnionType:
+        args = set(get_args(tp))
+    else:
+        args = {tp}
+
+    return args
+
+
 class WidgetBuilder(ABC):
     @abstractmethod
     def name(self) -> str:
@@ -22,6 +35,18 @@ class WidgetBuilder(ABC):
     @abstractmethod
     def can_load(self, field_info: TuiFieldInfo) -> bool:
         ...
+
+    # noinspection method-may-be-static
+    def can_load_type(self, field_info: TuiFieldInfo, produce_types: type | set[type], strict: bool = False) -> bool:
+        if not isinstance(produce_types, set):
+            produce_types = {produce_types}
+        field_types = split_types(field_info.field_type)
+        # if strict, all types, that can be produced, must be accepted by field
+        if strict:
+            return produce_types.issubset(field_types)
+        # if not strict, it is enough if the widget can load something, that is not None and can be accepted by field
+        res = bool((produce_types & field_types) - {type(None)})
+        return res
 
     @abstractmethod
     def build_widget(self, field_info: TuiFieldInfo) -> Widget:

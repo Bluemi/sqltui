@@ -46,7 +46,7 @@ class SimpleTextBuilder(WidgetBuilder):
         return SimpleTextWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
-        return field_info.field_type == str
+        return self.can_load_type(field_info, str)
 
 
 class FilteredDirectoryTree(DirectoryTree):
@@ -117,4 +117,4 @@ class LoadTextFromFileBuilder(WidgetBuilder):
         return LoadTextFromFileWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
-        return field_info.field_type == str
+        return self.can_load_type(field_info, str)

@@ -12,13 +12,13 @@ class Event(TuiModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
     title: str = Field(title='Title')
-    price: int = Field(title='Event Price')
+    price: int | None = Field(title='Event Price')
     desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)), title='Description')
     start_date: datetime = Field(title='Start Date')
 
     is_public: bool = Field(title='Is Public')
 
-    # visitors: List[User] = Relationship(back_populates='event')
+    # visitors: list[User] = Relationship(back_populates='event')
 
     def short_repr(self) -> str:
         return f'{self.title} - {format_datetime(self.start_date)}'
@@ -41,23 +41,19 @@ def main_build():
     # engine = create_engine("sqlite:///database.db")
     # SQLModel.metadata.create_all(engine)
 
-    my_event = Event(title='My Event', desc=MultiLangStr({'en': 'My description', 'de-informal': 'Mein Event'}),
-                     price=100, start_date=datetime.now(), is_public=True)
-    event = build(my_event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
+    event = build(Event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
     print(event)
 
-    """
-    with Session(engine) as session :
-        session.add(event)
-        session.commit()
+    # with Session(engine) as session :
+    #     session.add(event)
+    #     session.commit()
 
-    with Session (engine) as session :
-        events = session.exec(select (Event)).all()
-        print(f 'found {len(events)} events')
-        for ev in events:
-        print(ev, ev.visitors)
-    """
+    # with Session (engine) as session :
+    #     events = session.exec(select (Event)).all()
+    #     print(f 'found {len(events)} events')
+    #     for ev in events:
+    #     print(ev, ev.visitors)
 
 
 def main_edit():

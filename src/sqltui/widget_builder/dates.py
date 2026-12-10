@@ -153,7 +153,7 @@ class SelectDateBuilder(WidgetBuilder):
         return SelectDateWidget(field_info, date_options=self.options)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
-        return field_info.field_type == datetime
+        return self.can_load_type(field_info, datetime)
 
 
 class SimpleDateWidget(Horizontal):
