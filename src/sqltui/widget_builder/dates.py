@@ -55,6 +55,10 @@ class VimRadioSet(RadioSet):
     ]
 
 
+def _format_option(dt: datetime) -> str:
+    return dt.strftime(f"%a {DATETIME_FORMAT}")
+
+
 class SelectDateWidget(Horizontal):
     DEFAULT_CSS = """
     SimpleDateWidget Input.-invalid {
@@ -72,9 +76,6 @@ class SelectDateWidget(Horizontal):
         self.field_info = field_info
         self.date_options = date_options
         self._options: list[datetime | None] = []
-
-    def _format_option(self, dt: datetime) -> str:
-        return dt.strftime(f"%a {DATETIME_FORMAT}")
 
     def _make_input(self) -> Input:
         initial = (
@@ -102,12 +103,12 @@ class SelectDateWidget(Horizontal):
         if current is not None and current not in options:
             self._options.append(current)
             buttons.append(
-                RadioButton(f"{self._format_option(current)} -- current date", value=True)
+                RadioButton(f"{_format_option(current)} -- current date", value=True)
             )
 
         for dt in options:
             self._options.append(dt)
-            buttons.append(RadioButton(self._format_option(dt), value=(dt == current)))
+            buttons.append(RadioButton(_format_option(dt), value=(dt == current)))
 
         self._options.append(None)
         buttons.append(RadioButton("Custom"))
