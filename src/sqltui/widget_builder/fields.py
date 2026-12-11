@@ -45,7 +45,7 @@ class DisplayFieldWidget(Widget):
                 if self.custom_builder is None:
                     for index, field_loader in enumerate(self.field_loaders):
                         yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
-            builder = self.displayer if self.custom_builder is None else self.custom_builder
+            builder = self.custom_builder or self.displayer
             yield builder.build_widget(self.field_info, self.selector)
 
     @on(Button.Pressed, ".load-btn")
