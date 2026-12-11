@@ -17,25 +17,27 @@ class WidgetSelector:
         self.displayer = displayer
         self.field_loader = field_loader
 
-    def add_displayer(
+    def with_displayer(
             self,
             builder: WidgetBuilder,
             append: bool = True,
-    ):
+    ) -> WidgetSelector:
         if append:
             self.displayer.append(builder)
         else:
             self.displayer.insert(0, builder)
+        return self
 
-    def add_loader(
+    def with_loader(
             self,
             builder: WidgetBuilder,
             append: bool = True,
-    ):
+    ) -> WidgetSelector:
         if append:
             self.field_loader.append(builder)
         else:
             self.field_loader.insert(0, builder)
+        return self
 
     @staticmethod
     def default():
