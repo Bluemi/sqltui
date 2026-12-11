@@ -42,8 +42,7 @@ def main_build():
     # engine = create_engine("sqlite:///database.db")
     # SQLModel.metadata.create_all(engine)
 
-    selector = WidgetSelector.default()
-    selector.add_loader(SelectDateBuilder(weekly(('mon', '9:30'))).for_field(['start_date', 'end_date']))
+    selector = WidgetSelector.default().with_loader(SelectDateBuilder(weekly(('mon', '9:30'))).for_field(['start_date']))
     event = build(Event, selector)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
     print(event, event.visitors)
