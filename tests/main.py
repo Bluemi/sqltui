@@ -6,6 +6,8 @@ from sqlalchemy import Column, JSON, create_engine
 from sqlmodel import Field, Relationship, SQLModel, Session, select
 
 from sqltui import build, TuiModel, MultiLangStr, format_datetime
+from sqltui.widget_builder.dates import SelectDateBuilder, weekly
+from sqltui.widget_builder.selector import WidgetSelector
 
 
 class Event(TuiModel, table=True):
@@ -15,6 +17,7 @@ class Event(TuiModel, table=True):
     price: int | None = Field(title='Event Price')
     desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)), title='Description')
     start_date: datetime = Field(title='Start Date')
+    end_date: datetime = Field(title='End Date')
 
     is_public: bool = Field(title='Is Public')
 
@@ -39,7 +42,9 @@ def main_build():
     # engine = create_engine("sqlite:///database.db")
     # SQLModel.metadata.create_all(engine)
 
-    event = build(Event)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
+    selector = WidgetSelector.default()
+    selector.add_loader(SelectDateBuilder(weekly(('mon', '9:30'))).for_field(['start_date', 'end_date']))
+    event = build(Event, selector)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
     print(event, event.visitors)
 

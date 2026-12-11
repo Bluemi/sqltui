@@ -85,12 +85,11 @@ class FieldsInputWidget(Widget):
     def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector):
         super().__init__()
         self.fields = fields
-        self.widgets: dict[str, Widget] = {}
         self.loaders = loaders
 
     def compose(self) -> ComposeResult:
-        self.widgets = {name: create_display_widget(field_info, self.loaders) for name, field_info in self.fields.items()}
-        yield from self.widgets.values()
+        widgets = {name: create_display_widget(field_info, self.loaders) for name, field_info in self.fields.items()}
+        yield from widgets.values()
         yield Button('Done', id="done_btn")
 
     @on(Button.Pressed, "#done_btn")

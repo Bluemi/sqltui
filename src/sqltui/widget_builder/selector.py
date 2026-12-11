@@ -5,7 +5,7 @@ from textual.widget import Widget
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import CustomWidgetBuilder, WidgetBuilder
 from sqltui.widget_builder.booleans import SimpleBoolBuilder
-from sqltui.widget_builder.dates import SelectDateBuilder, SimpleDateBuilder
+from sqltui.widget_builder.dates import SimpleDateBuilder
 from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
 from sqltui.widget_builder.numbers import SimpleNumberBuilder
 from sqltui.widget_builder.relationship import RelationshipManyBuilder, RelationshipSingleBuilder
@@ -19,21 +19,23 @@ class WidgetSelector:
 
     def add_displayer(
             self,
-            name: str,
-            matcher: Callable[[TuiFieldInfo], bool],
-            field_builder: Callable[[TuiFieldInfo], Widget],
-            append: bool = True
+            builder: WidgetBuilder,
+            append: bool = True,
     ):
-        _add_widget_builder(self.displayer, name, matcher, field_builder, append)
+        if append:
+            self.displayer.append(builder)
+        else:
+            self.displayer.insert(0, builder)
 
     def add_loader(
             self,
-            name: str,
-            matcher: Callable[[TuiFieldInfo], bool],
-            field_builder: Callable[[TuiFieldInfo], Widget],
-            append: bool = True
+            builder: WidgetBuilder,
+            append: bool = True,
     ):
-        _add_widget_builder(self.field_loader, name, matcher, field_builder, append)
+        if append:
+            self.field_loader.append(builder)
+        else:
+            self.field_loader.insert(0, builder)
 
     @staticmethod
     def default():
@@ -42,7 +44,7 @@ class WidgetSelector:
                 SimpleTextBuilder(), MultiLangTextBuilder(), SimpleDateBuilder(), SimpleNumberBuilder(),
                 SimpleBoolBuilder(), RelationshipManyBuilder(), RelationshipSingleBuilder()
             ],
-            [LoadTextFromFileBuilder(), SelectDateBuilder()]
+            [LoadTextFromFileBuilder()]
         )
 
 
@@ -51,8 +53,11 @@ def _add_widget_builder(
         name: str,
         matcher: Callable[[TuiFieldInfo], bool],
         field_builder: Callable[[TuiFieldInfo], Widget],
-        append: bool = True
+        append: bool = True,
+        for_field: str | None = None
 ):
+    if for_field is not None:
+        matcher = lambda field: matcher(field) and field.full_name == for_field
     builder = CustomWidgetBuilder(name, matcher, field_builder)
     if append:
         widget_builder_list.append(builder)

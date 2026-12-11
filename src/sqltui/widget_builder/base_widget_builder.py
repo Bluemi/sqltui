@@ -1,7 +1,7 @@
 import types
 from typing import Union, get_args, get_origin, TYPE_CHECKING
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Container
 
 from textual.message import Message
 from textual.widget import Widget
@@ -50,9 +50,29 @@ class WidgetBuilder(ABC):
         res = bool((produce_types & field_types) - {type(None)})
         return res
 
+    def for_field(self, field_name: str | Container[str]) -> WidgetBuilder:
+        if isinstance(field_name, str):
+            field_name = {field_name}
+        return _ConjoinedWidgetBuilder(self, lambda f: f.full_name in field_name)
+
     @abstractmethod
     def build_widget(self, field_info: TuiFieldInfo, selector: 'WidgetSelector') -> Widget:
         ...
+
+
+class _ConjoinedWidgetBuilder(WidgetBuilder):
+    def __init__(self, wrapped: WidgetBuilder, can_load: Callable[[TuiFieldInfo], bool]):
+        self.wrapped = wrapped
+        self._can_load = can_load
+
+    def name(self) -> str:
+        return self.wrapped.name()
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return self.wrapped.can_load(field_info) and self._can_load(field_info)
+
+    def build_widget(self, field_info: TuiFieldInfo, selector: 'WidgetSelector') -> Widget:
+        return self.wrapped.build_widget(field_info, selector)
 
 
 class CustomWidgetBuilder(WidgetBuilder):

@@ -77,7 +77,7 @@ class SelectDateWidget(Horizontal):
     def __init__(
         self,
         field_info: TuiFieldInfo,
-        date_options: Callable[[], list[datetime]] | None = None,
+        date_options: Callable[[], list[datetime]],
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -99,10 +99,6 @@ class SelectDateWidget(Horizontal):
         )
 
     def compose(self) -> ComposeResult:
-        if self.date_options is None:
-            yield self._make_input()
-            return
-
         options = list(self.date_options())
         current = self.field_info.current_value
         buttons: list[RadioButton] = []
@@ -145,7 +141,7 @@ class SelectDateWidget(Horizontal):
 
 
 class SelectDateBuilder(WidgetBuilder):
-    def __init__(self, options: Callable[[], list[datetime]] | None = None):
+    def __init__(self, options: Callable[[], list[datetime]]):
         super().__init__()
         self.options = options
 
