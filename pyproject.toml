@@ -1,7 +1,7 @@
 [project]
 name = "sqltui"
 version = "0.1.0"
-description = "Add your description here"
+description = "Create terminal form interfaces (TUIs) from SQLModel models"
 readme = "README.md"
 authors = [
     { name = "Bluemi", email = "bruno.schilling@protonmail.ch" }

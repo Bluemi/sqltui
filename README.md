@@ -1,2 +1,144 @@
 # sqltui
-Create terminal form interfaces from sql databases
+
+Create terminal form interfaces (TUIs) from SQLModel models.
+
+`sqltui` introspects a [SQLModel](https://sqlmodel.tiangolo.com/) class, renders one
+input widget per field using [Textual](https://textual.textualize.io/), and writes the
+edited values back — no form definitions, no wiring.
+
+```python
+from datetime import datetime
+
+from sqlmodel import Field, SQLModel
+
+from sqltui import build
+
+
+class Event(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)  # primary keys are skipped
+
+    title: str = Field(title='Title', min_length=1)
+    price: float = Field(title='Event Price', decimal_places=2)
+    start_date: datetime = Field(default_factory=datetime.now)
+    is_public: bool = Field(default=True)
+
+
+event = build(Event)  # opens the form; returns the edited instance, or None on Cancel
+```
+
+`build()` also accepts an existing instance: its current field values pre-fill the
+form, and the edited values are written back onto it.
+
+## Supported field types
+
+| Field type        | Widget                                        |
+| ----------------- | --------------------------------------------- |
+| `str`             | multi-line text area                          |
+| `MultiLangStr`    | one text area per language                    |
+| `datetime`        | masked input `dd.mm.yyyy hh:mm`               |
+| `date`            | masked input `dd.mm.yyyy`                     |
+| `time`            | masked input `hh:mm` (minute precision)       |
+| `int`, `float`    | number input                                  |
+| `bool`            | switch                                        |
+| relationship      | nested sub-form (see below)                   |
+
+Nullable variants (`X | None`) are supported for all of these. Primary key and foreign
+key columns are skipped automatically. Fields whose type has no matching widget fall
+back to a read-only label.
+
+## Validation
+
+Pydantic constraint metadata on `Field()` is enforced live in the UI:
+
+- `min_length` / `max_length` (strings, and each `MultiLangStr` entry)
+- `gt` / `ge` / `lt` / `le` (numbers, dates, times)
+- `multiple_of`, `max_digits`, `decimal_places` (numbers)
+
+Each field shows a tri-state border (untouched / valid / invalid). Invalid or partially
+typed input never replaces the previous value. The **Done** button stays disabled while
+any field is invalid (e.g. `None` on a non-nullable field); **Cancel** makes `build()`
+return `None`.
+
+## Relationships
+
+Relationships render as an indented sub-form: one-to-many fields get a list of related
+instances with an **Add** button that opens a nested form, single relationships show a
+form for the related instance.
+
+- Editing requires `back_populates` on the relationship (the reverse field is excluded
+  from the sub-form so the two forms don't nest circularly). Without it, the field is
+  shown read-only with a warning notification instead of crashing.
+- Related classes should implement `__str__()`; it's used to display instances in lists.
+
+## Multi-language text
+
+`MultiLangStr` is a `dict[str, str]` (language code → text). For database columns, give
+it an explicit JSON column type:
+
+```python
+from sqlalchemy import JSON, Column
+from sqlmodel import Field
+
+from sqltui import MultiLangStr
+
+
+class Product(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    desc: MultiLangStr = Field(
+        sa_column=Column(MultiLangStr.as_mutable(JSON)), title='Description'
+    )
+```
+
+The widget renders one text area per language. An empty field is seeded with `en` and
+`de-informal` (the seed languages are currently hardcoded).
+
+## Customizing widgets
+
+Widget choice goes through a `WidgetSelector`: the first builder whose `can_load()`
+matches a field wins. `WidgetSelector.default()` ships the builders listed above.
+Register your own with `with_displayer()` / `with_loader()` (pass `append=False` to
+take priority), and restrict a builder to specific fields with `.for_field(...)`:
+
+```python
+from sqltui import build, weekly
+from sqltui.widget_builder.dates import SelectDateBuilder
+from sqltui.widget_builder.selector import WidgetSelector
+
+selector = WidgetSelector.default().with_loader(
+    # offer weekly 9:30 (Mon) slots within ±5 weeks for start_date
+    SelectDateBuilder(weekly(('mon', '9:30'))).for_field(['start_date'])
+)
+event = build(Event, selector)
+```
+
+`CustomWidgetBuilder(name, matcher, build_func)` plugs arbitrary widgets into the
+selector, and `weekly()` generates the datetime option lists consumed by
+`SelectDateBuilder`.
+
+## Demo
+
+The package ships an interactive demo (an `Event`/`User` model with relationships,
+multi-language text, and date pickers):
+
+```sh
+sqltui        # console script, or:
+./run.sh      # same, via uv
+```
+
+## Requirements
+
+- Python 3.14+
+- [sqlmodel](https://sqlmodel.tiangolo.com/), SQLAlchemy, Pydantic, Textual
+  (pulled in automatically)
+
+Development uses [uv](https://docs.astral.sh/uv/): `uv sync` then `uv run sqltui`.
+
+## Limitations
+
+- `build()` runs an interactive, blocking Textual app; there is no headless mode.
+- `time` fields have minute precision.
+- No test suite yet.
+
+## License
+
+MIT
