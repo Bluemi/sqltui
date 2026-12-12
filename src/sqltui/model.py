@@ -241,26 +241,29 @@ def get_class_fields(
             constraints=get_field_constraints(field),
         )
 
-    for name, rel_prop in inspect(cls).relationships.items():
-        if name in exclude:
-            continue
-        fn = f'{name_prefix}.{name}' if name_prefix else name
-        title = rel_prop.info.get("title", name)
-        if not isinstance(title, str):
-            title = None
+    mapper = inspect(cls, raiseerr=False)
+    if mapper is not None:
+        # plain (non-table) SQLModel classes have no mapper and no relationships
+        for name, rel_prop in mapper.relationships.items():
+            if name in exclude:
+                continue
+            fn = f'{name_prefix}.{name}' if name_prefix else name
+            title = rel_prop.info.get("title", name)
+            if not isinstance(title, str):
+                title = None
 
-        fields[name] = TuiFieldInfo(
-            name=name,
-            full_name=fn,
-            field_type=rel_prop.mapper.class_,
-            relationship_type=RelationshipType.MANY if rel_prop.uselist else RelationshipType.SINGLE,
-            # MANY relationships start as an empty list (constructing the model
-            # with None would fail); SINGLE stays None until edited
-            current_value=getattr(instance, name) if instance is not None else ([] if rel_prop.uselist else None),
-            title=title,
-            back_populates=rel_prop.back_populates,
-            constraints=FieldConstraints(),
-        )
+            fields[name] = TuiFieldInfo(
+                name=name,
+                full_name=fn,
+                field_type=rel_prop.mapper.class_,
+                relationship_type=RelationshipType.MANY if rel_prop.uselist else RelationshipType.SINGLE,
+                # MANY relationships start as an empty list (constructing the model
+                # with None would fail); SINGLE stays None until edited
+                current_value=getattr(instance, name) if instance is not None else ([] if rel_prop.uselist else None),
+                title=title,
+                back_populates=rel_prop.back_populates,
+                constraints=FieldConstraints(),
+            )
     return fields
 
 
