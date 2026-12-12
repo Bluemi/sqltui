@@ -3,9 +3,9 @@
 case "$1" in
 	t)
 		shift
-		.venv/bin/python pytest
+		uv run pytest "$@"
 		;;
 	*)
-		.venv/bin/python tests/main.py "$@"
+		uv run sqltui "$@"
 		;;
 esac

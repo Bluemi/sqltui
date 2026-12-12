@@ -1,9 +1,4 @@
-from collections.abc import Callable
-
-from textual.widget import Widget
-
-from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import CustomWidgetBuilder, WidgetBuilder
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder
 from sqltui.widget_builder.booleans import SimpleBoolBuilder
 from sqltui.widget_builder.dates import SimpleDateBuilder
 from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
@@ -48,20 +43,3 @@ class WidgetSelector:
             ],
             [LoadTextFromFileBuilder()]
         )
-
-
-def _add_widget_builder(
-        widget_builder_list: list[WidgetBuilder],
-        name: str,
-        matcher: Callable[[TuiFieldInfo], bool],
-        field_builder: Callable[[TuiFieldInfo], Widget],
-        append: bool = True,
-        for_field: str | None = None
-):
-    if for_field is not None:
-        matcher = lambda field: matcher(field) and field.full_name == for_field
-    builder = CustomWidgetBuilder(name, matcher, field_builder)
-    if append:
-        widget_builder_list.append(builder)
-    else:
-        widget_builder_list.insert(0, builder)

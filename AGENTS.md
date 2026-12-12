@@ -9,10 +9,10 @@
 
 ## Running things
 
-- `./run.sh` → runs the interactive demo `tests/main.py` (needs a TTY; it launches a Textual app).
-- `./run.sh t` → runs pytest, but **this is broken**: pytest is not in dependencies or `uv.lock`, and `tests/` contains no `test_*.py` files. There is effectively no test suite; verification means running the demo or exercising the API.
-- The `sqltui` console script (`[project.scripts] sqltui = "sqltui:main"`) is **broken** — `sqltui/__init__.py` has no `main`, so it raises ImportError. Use the library API instead.
-- `database.db` is gitignored and used by `main_edit()` in `tests/main.py`.
+- `./run.sh` → runs the interactive demo via `uv run sqltui` (needs a TTY; it launches a Textual app).
+- `./run.sh t` → runs pytest, but **this is broken**: pytest is not in dependencies or `uv.lock`, and the repo has no test files. There is effectively no test suite; verification means running the demo or exercising the API.
+- The `sqltui` console script (`[project.scripts] sqltui = "sqltui:main"`) runs the interactive demo from `src/sqltui/demo.py`; `__init__.py` exposes `main` as a lazy wrapper around `sqltui.demo.main`.
+- `database.db` is gitignored; nothing references it anymore (it was used by the removed `tests/main.py` demo).
 
 ## Architecture
 
@@ -20,7 +20,7 @@
 - Models are plain SQLModel classes (no `TuiModel` base); the module-level `model.get_class_fields()` accepts a class or an instance. Primary keys and foreign-key columns are skipped during field collection; relationships become `SINGLE`/`MANY` `TuiFieldInfo` entries via SQLAlchemy `inspect(cls).relationships`. Models should optionally implement `__str__()`, used to display related instances in relationship widgets.
 - Widget choice goes through `WidgetSelector` (`widget_builder/selector.py`): first builder whose `can_load()` matches wins. `with_displayer`/`with_loader` accept `append=False` to take priority. Register new builders in `WidgetSelector.default()`.
 - New field/widget types live in `widget_builder/<type>.py` as a `WidgetBuilder` subclass (`name`, `can_load`, `build_widget`). `can_load_type()` handles `X | Y` unions; `.for_field(name)` restricts a builder to specific fields.
-- `MultiLangStr` is a `MutableDict` subclass with a custom pydantic core schema. DB columns of this type need `Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))` — see `tests/main.py` for the working example.
+- `MultiLangStr` is a `MutableDict` subclass with a custom pydantic core schema. DB columns of this type need `Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))` — see `src/sqltui/demo.py` for the working example.
 
 ## Gotchas
 
