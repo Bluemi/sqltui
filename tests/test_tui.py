@@ -65,6 +65,13 @@ def test_cancel_returns_none():
     assert build(Item, headless=True, on_ready=on_ready) is None
 
 
+def test_ctrl_q_counts_as_cancel():
+    async def on_ready(pilot):
+        await pilot.press('ctrl+q')
+
+    assert build(Item, headless=True, on_ready=on_ready) is None
+
+
 # ------------------------------------------------------ driving the UI headless
 
 def test_on_ready_edits_values():

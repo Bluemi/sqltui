@@ -59,6 +59,12 @@ class FieldInputApp[T](App[T]):
         self.cancelled = True
         self.exit()
 
+    async def action_quit(self) -> None:
+        # Ctrl+Q quits through App's priority binding; treat it like the
+        # Cancel button so build() returns None instead of a half-edited result
+        self.cancelled = True
+        self.exit()
+
 
 async def _run_headless(app: FieldInputApp, on_ready: Callable[[Pilot], Awaitable[None]] | None) -> None:
     async with app.run_test(size=(80, 24)) as pilot:
@@ -102,7 +108,7 @@ def build[T: SQLModel](
 
     Returns the edited instance (values written back for instances, a new
     instance constructed from the collected values for classes), or ``None``
-    when the user cancels.
+    when the user cancels (Cancel button or Ctrl+Q).
 
     Headless mode (``headless=True``, or the ``SQLTUI_HEADLESS`` environment
     variable set to a truthy value) runs the form without a terminal, for
