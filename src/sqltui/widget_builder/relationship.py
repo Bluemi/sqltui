@@ -10,7 +10,7 @@ from textual.widgets import ListView, Label, Button, ListItem
 
 from sqltui.model import TuiFieldInfo, RelationshipType, get_class_fields
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
-from sqltui.widget_builder.fields import DoneMessage, FieldsInputWidget
+from sqltui.widget_builder.fields import CancelMessage, DoneMessage, FieldsInputWidget
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
@@ -107,6 +107,13 @@ class RelationshipManyWidget(Vertical):
             self.add_instance_widget = None
             self.refresh(recompose=True)
 
+    @on(CancelMessage)
+    def handle_instance_add_cancelled(self, event: CancelMessage) -> None:
+        event.stop()
+        self.instance_field_infos = None
+        self.add_instance_widget = None
+        self.refresh(recompose=True)
+
 
 class RelationshipManyBuilder(WidgetBuilder):
     def name(self) -> str:
@@ -162,6 +169,17 @@ class RelationshipSingleWidget(Vertical):
         event.stop()
         data = {name: field_info.current_value for name, field_info in self.instance_field_infos.items()}
         self.field_info.current_value = self.field_info.field_type(**data)
+
+    @on(CancelMessage)
+    def handle_instance_cancelled(self, event: CancelMessage) -> None:
+        event.stop()
+        self.instance_field_infos = get_class_fields(
+            self.field_info.field_type,
+            self.field_info.full_name,
+            exclude={self.field_info.back_populates}
+        )
+        self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
+        self.refresh(recompose=True)
 
 
 class RelationshipSingleBuilder(WidgetBuilder):

@@ -2,12 +2,12 @@ from typing import TYPE_CHECKING
 
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, Widget
+from textual.containers import Horizontal, HorizontalGroup, Vertical, Widget
 from textual.message import Message
 from textual.widgets import Button, Label
 
 from ..model import TuiFieldInfo
-from .base_widget_builder import FieldLoadDone, WidgetBuilder
+from .base_widget_builder import FieldLoadDone, FieldValueChanged, WidgetBuilder
 
 if TYPE_CHECKING:
     from .selector import WidgetSelector
@@ -81,18 +81,49 @@ class DoneMessage(Message):
     pass
 
 
+class CancelMessage(Message):
+    pass
+
+
 class FieldsInputWidget(Widget):
     def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector):
         super().__init__()
         self.fields = fields
         self.loaders = loaders
 
+    def _all_valid(self) -> bool:
+        return all(field_info.is_valid for field_info in self.fields.values())
+
+    def _refresh_done_button(self) -> None:
+        self.query_one('#done_btn', Button).disabled = not self._all_valid()
+
     def compose(self) -> ComposeResult:
         widgets = {name: create_display_widget(field_info, self.loaders) for name, field_info in self.fields.items()}
         yield from widgets.values()
-        yield Button('Done', id="done_btn")
+        with HorizontalGroup():
+            yield Button('Cancel', id='fields_cancel_btn')
+            yield Button('Done', id='done_btn', disabled=not self._all_valid())
 
-    @on(Button.Pressed, "#done_btn")
+    def on_mount(self) -> None:
+        # child widgets have now mounted and may have normalized their values
+        # (e.g. MultiLangTextWidget replaces None with an empty MultiLangStr)
+        self._refresh_done_button()
+
+    @on(Button.Pressed, '#done_btn')
     def handle_done_btn(self, event: Button.Pressed) -> None:
         event.stop()
         self.post_message(DoneMessage())
+
+    @on(Button.Pressed, '#fields_cancel_btn')
+    def handle_cancel_btn(self, event: Button.Pressed) -> None:
+        event.stop()
+        self.post_message(CancelMessage())
+
+    @on(FieldLoadDone)
+    @on(FieldValueChanged)
+    def handle_field_changed(self, event: FieldLoadDone | FieldValueChanged) -> None:
+        # field-level messages are consumed here; stop them from bubbling on
+        # to unrelated widgets above (e.g. an enclosing relationship display
+        # widget would recompose and wipe a nested form)
+        event.stop()
+        self._refresh_done_button()

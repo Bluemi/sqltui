@@ -10,7 +10,7 @@ from textual.widget import Widget
 from textual.widgets import DirectoryTree, Button, TextArea
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone, FieldValueChanged
 
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
@@ -40,6 +40,7 @@ class SimpleTextWidget(Horizontal):
     @on(TextArea.Changed, "#text_input")
     def handle_name_change(self, event: TextArea.Changed) -> None:
         self.field_info.current_value = event.text_area.text
+        self.post_message(FieldValueChanged(self.field_info))
 
 
 class SimpleTextBuilder(WidgetBuilder):

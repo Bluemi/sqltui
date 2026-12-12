@@ -12,7 +12,7 @@ from textual.widgets import RadioButton, RadioSet, MaskedInput
 from textual.validation import Function, Validator, ValidationResult
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone, FieldValueChanged
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
@@ -184,6 +184,7 @@ class SimpleDateWidget(Horizontal):
     def handle_date_change(self, event: MaskedInput.Changed) -> None:
         if event.validation_result and event.validation_result.is_valid:
             self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
+            self.post_message(FieldValueChanged(self.field_info))
 
 
 class SimpleDateBuilder(WidgetBuilder):

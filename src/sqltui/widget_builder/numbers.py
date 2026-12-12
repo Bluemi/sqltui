@@ -6,7 +6,7 @@ from textual.widget import Widget
 from textual.widgets import Input
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import FieldLoadDone, WidgetBuilder, split_types
+from sqltui.widget_builder.base_widget_builder import FieldLoadDone, FieldValueChanged, WidgetBuilder, split_types
 
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
@@ -44,6 +44,7 @@ class SimpleNumberWidget(Horizontal):
         try:
             self.field_info.current_value = self._parse(event.value)
             event.input.remove_class("invalid")
+            self.post_message(FieldValueChanged(self.field_info))
         except ValueError:
             event.input.add_class("invalid")
 

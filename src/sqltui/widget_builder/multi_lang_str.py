@@ -9,7 +9,7 @@ from textual.widget import Widget
 from textual.widgets import Label, TextArea
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder
+from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldValueChanged
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
@@ -55,6 +55,7 @@ class MultiLangTextWidget(Horizontal):
     def handle_text_change(self, event: TextArea.Changed) -> None:
         lang = event.text_area.name  # or event.text_area.id
         self.field_info.current_value[lang] = event.text_area.text
+        self.post_message(FieldValueChanged(self.field_info))
 
 
 class MultiLangTextBuilder(WidgetBuilder):

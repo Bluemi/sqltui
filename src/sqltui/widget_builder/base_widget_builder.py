@@ -18,6 +18,17 @@ class FieldLoadDone(Message):
         super().__init__()
 
 
+class FieldValueChanged(Message):
+    """Emitted whenever a field widget silently mutates ``field_info.current_value``.
+
+    Unlike ``FieldLoadDone``, this does not cause the field's display widget to
+    recompose, so it is safe to post from high-frequency change handlers.
+    """
+    def __init__(self, field_info: TuiFieldInfo) -> None:
+        self.field_info = field_info
+        super().__init__()
+
+
 def split_types(tp: type) -> set[type]:
     origin = get_origin(tp)
 
