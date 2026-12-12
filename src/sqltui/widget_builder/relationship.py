@@ -36,6 +36,23 @@ class InstanceWidget(Horizontal):
         self.post_message(RelationshipInstanceRemoved(self.index))
 
 
+def _uneditable_reason(field_info: TuiFieldInfo) -> str | None:
+    """Why ``field_info`` cannot be edited interactively, or ``None`` if it can.
+
+    Constructing a related instance requires a concrete SQLModel class, and
+    ``back_populates`` names the reverse field on that class, which is
+    excluded from the sub-form so the two forms don't nest circularly.
+    Relationships failing either check are shown read-only (with a
+    notification) instead of crashing the app.
+    """
+    field_type = field_info.field_type
+    if not (isinstance(field_type, type) and issubclass(field_type, SQLModel)):
+        return f'Cannot edit relationship {field_info.full_name!r}: expected a SQLModel class'
+    if field_info.back_populates is None:
+        return f'Cannot edit relationship {field_info.full_name!r}: back_populates is required'
+    return None
+
+
 class RelationshipManyWidget(Vertical):
     DEFAULT_CSS = """
         RelationshipManyWidget {
@@ -62,18 +79,21 @@ class RelationshipManyWidget(Vertical):
     def __init__(self, field_info: TuiFieldInfo, selector: WidgetSelector, **kwargs):
         super().__init__(**kwargs)
         self.field_info = field_info
-        if self.field_info.current_value is None:
-            self.field_info.current_value = []
+        self._edit_error = _uneditable_reason(field_info)
         self.instance_field_infos: dict[str, TuiFieldInfo] | None = None
         self.add_instance_widget: FieldsInputWidget | None = None
         self.selector = selector
+
+    def on_mount(self) -> None:
+        if self._edit_error is not None:
+            self.notify(self._edit_error, severity='warning')
 
     def compose(self) -> ComposeResult:
         instance_widgets = [ListItem(InstanceWidget(index=i, text=str(instance))) for i, instance in enumerate(self.field_info.current_value)]
         yield ListView(*instance_widgets)
         if self.add_instance_widget is not None:
             yield self.add_instance_widget
-        else:
+        elif self._edit_error is None:
             yield Button('Add', classes='add_btn')
 
     @on(RelationshipInstanceRemoved)
@@ -84,17 +104,13 @@ class RelationshipManyWidget(Vertical):
 
     @on(Button.Pressed, ".add_btn")
     def handle_add_btn(self, _event: Button.Pressed) -> None:
-        if isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, SQLModel):
-            assert self.field_info.back_populates is not None
-            self.instance_field_infos = get_class_fields(
-                self.field_info.field_type,
-                self.field_info.full_name,
-                exclude={self.field_info.back_populates}
-            )
-            assert self.instance_field_infos is not None
-            self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
-        else:
-            self.notify(f'Cannot add instance of type {self.field_info.field_type.__name__}', severity='error')
+        # only reachable when editable: uneditable relationships get no Add button
+        self.instance_field_infos = get_class_fields(
+            self.field_info.field_type,
+            self.field_info.full_name,
+            exclude={self.field_info.back_populates}
+        )
+        self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
         self.refresh(recompose=True)
 
     @on(DoneMessage)
@@ -152,8 +168,13 @@ class RelationshipSingleWidget(Vertical):
         super().__init__(**kwargs)
         self.field_info = field_info
         self.selector = selector
-        assert isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, SQLModel)
-        assert self.field_info.back_populates is not None
+        self._edit_error = _uneditable_reason(field_info)
+        self.instance_field_infos: dict[str, TuiFieldInfo] | None = None
+        self.add_instance_widget: FieldsInputWidget | None = None
+        if self._edit_error is None:
+            self._reset_instance_form()
+
+    def _reset_instance_form(self) -> None:
         self.instance_field_infos = get_class_fields(
             self.field_info.field_type,
             self.field_info.full_name,
@@ -161,24 +182,30 @@ class RelationshipSingleWidget(Vertical):
         )
         self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
 
+    def on_mount(self) -> None:
+        if self._edit_error is not None:
+            self.notify(self._edit_error, severity='warning')
+
     def compose(self) -> ComposeResult:
-        yield self.add_instance_widget
+        if self.add_instance_widget is not None:
+            yield self.add_instance_widget
+        else:
+            # not editable: show the current value read-only
+            current = self.field_info.current_value
+            yield Label(f'{current} (read-only)' if current is not None else '(empty, read-only)')
 
     @on(DoneMessage)
     def handle_instance_values_filled(self, event: DoneMessage) -> None:
         event.stop()
+        if self.instance_field_infos is None:
+            return
         data = {name: field_info.current_value for name, field_info in self.instance_field_infos.items()}
         self.field_info.current_value = self.field_info.field_type(**data)
 
     @on(CancelMessage)
     def handle_instance_cancelled(self, event: CancelMessage) -> None:
         event.stop()
-        self.instance_field_infos = get_class_fields(
-            self.field_info.field_type,
-            self.field_info.full_name,
-            exclude={self.field_info.back_populates}
-        )
-        self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
+        self._reset_instance_form()
         self.refresh(recompose=True)
 
 

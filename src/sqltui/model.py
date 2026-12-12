@@ -254,7 +254,9 @@ def get_class_fields(
             full_name=fn,
             field_type=rel_prop.mapper.class_,
             relationship_type=RelationshipType.MANY if rel_prop.uselist else RelationshipType.SINGLE,
-            current_value=getattr(instance, name) if instance is not None else None,
+            # MANY relationships start as an empty list (constructing the model
+            # with None would fail); SINGLE stays None until edited
+            current_value=getattr(instance, name) if instance is not None else ([] if rel_prop.uselist else None),
             title=title,
             back_populates=rel_prop.back_populates,
             constraints=FieldConstraints(),
