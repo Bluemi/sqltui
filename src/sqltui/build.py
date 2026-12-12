@@ -1,10 +1,11 @@
+from sqlmodel import SQLModel
 
-from .model import TuiModel, get_class_fields
+from .model import get_class_fields
 from .tui import FieldInputApp
 from .widget_builder.selector import WidgetSelector
 
 
-def build[T: TuiModel](
+def build[T: SQLModel](
         cls_or_instance: type[T] | T,
         selector: WidgetSelector | None = None,
 ) -> T:
@@ -15,10 +16,10 @@ def build[T: TuiModel](
     app = FieldInputApp(field_infos, selector)
     app.run(headless=False)
 
-    if isinstance(cls_or_instance, TuiModel):
+    if isinstance(cls_or_instance, SQLModel):
         for name, field_info in field_infos.items():
             setattr(cls_or_instance, name, field_info.current_value)
-    elif isinstance(cls_or_instance, type):
+    else:
         data = {name: field_info.current_value for name, field_info in field_infos.items()}
         cls_or_instance = cls_or_instance(**data)
 

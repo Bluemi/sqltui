@@ -5,12 +5,12 @@ from typing import Optional
 from sqlalchemy import Column, JSON, create_engine
 from sqlmodel import Field, Relationship, SQLModel, Session, select
 
-from sqltui import build, TuiModel, MultiLangStr, format_datetime
+from sqltui import build, MultiLangStr, format_datetime
 from sqltui.widget_builder.dates import SelectDateBuilder, weekly
 from sqltui.widget_builder.selector import WidgetSelector
 
 
-class Event(TuiModel, table=True):
+class Event(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
     title: str = Field(title='Title')
@@ -23,18 +23,18 @@ class Event(TuiModel, table=True):
 
     visitors: list[User] = Relationship(back_populates='event')
 
-    def short_repr(self) -> str:
+    def __str__(self) -> str:
         return f'{self.title} - {format_datetime(self.start_date)}'
 
 
-class User(TuiModel, table=True):
+class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(title='Name')
 
     event_id: Optional[int] = Field(default=None, foreign_key='event.id')
     event: Optional[Event] = Relationship(back_populates='visitors')
 
-    def short_repr(self) -> str:
+    def __str__(self) -> str:
         return self.name
 
 

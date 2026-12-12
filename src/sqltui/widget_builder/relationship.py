@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+from sqlmodel import SQLModel
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
@@ -7,7 +8,7 @@ from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import ListView, Label, Button, ListItem
 
-from sqltui.model import TuiFieldInfo, RelationshipType, get_class_fields, TuiModel
+from sqltui.model import TuiFieldInfo, RelationshipType, get_class_fields
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
 from sqltui.widget_builder.fields import DoneMessage, FieldsInputWidget
 if TYPE_CHECKING:
@@ -68,7 +69,7 @@ class RelationshipManyWidget(Vertical):
         self.selector = selector
 
     def compose(self) -> ComposeResult:
-        instance_widgets = [ListItem(InstanceWidget(index=i, text=instance.short_repr())) for i, instance in enumerate(self.field_info.current_value)]
+        instance_widgets = [ListItem(InstanceWidget(index=i, text=str(instance))) for i, instance in enumerate(self.field_info.current_value)]
         yield ListView(*instance_widgets)
         if self.add_instance_widget is not None:
             yield self.add_instance_widget
@@ -83,7 +84,7 @@ class RelationshipManyWidget(Vertical):
 
     @on(Button.Pressed, ".add_btn")
     def handle_add_btn(self, _event: Button.Pressed) -> None:
-        if isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, TuiModel):
+        if isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, SQLModel):
             assert self.field_info.back_populates is not None
             self.instance_field_infos = get_class_fields(
                 self.field_info.field_type,
@@ -144,7 +145,7 @@ class RelationshipSingleWidget(Vertical):
         super().__init__(**kwargs)
         self.field_info = field_info
         self.selector = selector
-        assert isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, TuiModel)
+        assert isinstance(self.field_info.field_type, type) and issubclass(self.field_info.field_type, SQLModel)
         assert self.field_info.back_populates is not None
         self.instance_field_infos = get_class_fields(
             self.field_info.field_type,

@@ -17,7 +17,7 @@
 ## Architecture
 
 - `src/sqltui/` single package. Flow: `build()` → `model.get_class_fields()` introspects SQLModel fields → `tui.FieldInputApp` (Textual `App`) renders one `DisplayFieldWidget` per field → results are written back onto the instance (or a new instance is constructed).
-- Models must subclass `TuiModel` (`model.py`, SQLModel + ABC) and implement `short_repr()`. Primary keys and foreign-key columns are skipped during field collection; relationships become `SINGLE`/`MANY` `TuiFieldInfo` entries via SQLAlchemy `inspect(cls).relationships`.
+- Models are plain SQLModel classes (no `TuiModel` base); the module-level `model.get_class_fields()` accepts a class or an instance. Primary keys and foreign-key columns are skipped during field collection; relationships become `SINGLE`/`MANY` `TuiFieldInfo` entries via SQLAlchemy `inspect(cls).relationships`. Models should optionally implement `__str__()`, used to display related instances in relationship widgets.
 - Widget choice goes through `WidgetSelector` (`widget_builder/selector.py`): first builder whose `can_load()` matches wins. `with_displayer`/`with_loader` accept `append=False` to take priority. Register new builders in `WidgetSelector.default()`.
 - New field/widget types live in `widget_builder/<type>.py` as a `WidgetBuilder` subclass (`name`, `can_load`, `build_widget`). `can_load_type()` handles `X | Y` unions; `.for_field(name)` restricts a builder to specific fields.
 - `MultiLangStr` is a `MutableDict` subclass with a custom pydantic core schema. DB columns of this type need `Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))` — see `tests/main.py` for the working example.
