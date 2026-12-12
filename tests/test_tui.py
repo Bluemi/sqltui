@@ -3,13 +3,16 @@
 import asyncio
 
 import pytest
+from sqlalchemy import JSON, Column
 from sqlmodel import Field, Relationship, SQLModel
 from textual.widgets import Button, Switch
 
 import sqltui.tui
-from sqltui import build
+from sqltui import MultiLangStr, build
 from sqltui.widget_builder.fields import FieldsInputWidget
+from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
 from sqltui.widget_builder.relationship import RelationshipManyWidget
+from sqltui.widget_builder.selector import WidgetSelector
 
 
 class Item(SQLModel, table=True):
@@ -37,6 +40,11 @@ class RelNote(SQLModel, table=True):
     label: str = Field(default='note')
     box_id: int | None = Field(default=None, foreign_key='relbox.id')
     box: RelBox | None = Relationship(back_populates='notes')
+
+
+class Product(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
 
 
 # ------------------------------------------------------------------- basics
@@ -97,6 +105,40 @@ def test_invalid_values_do_not_block_a_headless_build():
     # the instance is returned as-is; the caller can inspect field validity
     assert result is tag
     assert result.text == ''
+
+
+# ------------------------------------------------------- multi-language text
+
+def test_multilang_seeds_default_languages():
+    result = build(Product, headless=True)
+    assert result.desc == {'en': '', 'de-informal': ''}
+
+
+def test_multilang_configurable_languages():
+    selector = WidgetSelector.default().with_displayer(
+        MultiLangTextBuilder(languages=['fr', 'es']).for_field('desc'),
+        append=False,
+    )
+
+    async def on_ready(pilot):
+        pilot.app.query_one('#text_input_fr').text = 'bonjour'
+
+    result = build(Product, selector, headless=True, on_ready=on_ready)
+    assert result.desc == {'fr': 'bonjour', 'es': ''}
+
+
+def test_multilang_renders_languages_beyond_the_configured_ones():
+    product = Product(desc=MultiLangStr({'de': 'hallo'}))
+    names: list[str] = []
+
+    async def on_ready(pilot):
+        names.extend(area.name for area in pilot.app.query('TextArea'))
+
+    result = build(product, headless=True, on_ready=on_ready)
+    # configured languages plus the existing 'de' entry, in configured order
+    assert names == ['en', 'de-informal', 'de']
+    # untouched languages are not added to the value
+    assert result.desc == {'de': 'hallo'}
 
 
 # ---------------------------------------------------------------- relationships

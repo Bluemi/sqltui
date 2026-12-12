@@ -82,6 +82,14 @@ def test_multilang_builder():
     assert not MultiLangTextBuilder().can_load(make_field_info(str))
 
 
+def test_multilang_builder_languages():
+    # defaults to the module's DEFAULT_LANGUAGES
+    assert MultiLangTextBuilder().languages == ('en', 'de-informal')
+    b = MultiLangTextBuilder(languages=['fr', 'es'])
+    assert b.languages == ('fr', 'es')
+    assert b.can_load(make_field_info(MultiLangStr))
+
+
 def test_select_date_builder():
     assert SelectDateBuilder(lambda: []).can_load(make_field_info(datetime))
     assert not SelectDateBuilder(lambda: []).can_load(make_field_info(date))
@@ -157,14 +165,20 @@ def test_selector_append_and_prepend_order():
 
     s.with_loader(_dummy('L1'))
     s.with_loader(_dummy('L2'), append=False)
-    # the default Load File builder sits between the prepended and appended ones
-    assert [l.name() for l in s.field_loader] == ['L2', 'Load File', 'L1']
+    # the default selector ships no loaders, so the dummies are the only ones
+    assert [l.name() for l in s.field_loader] == ['L2', 'L1']
 
 
 def test_default_selector_is_fresh_each_call():
     s = WidgetSelector.default()
     s.with_displayer(_dummy('A'))
     assert 'A' not in [d.name() for d in WidgetSelector.default().displayer]
+
+
+def test_default_selector_passes_languages_to_multilang_builder():
+    s = WidgetSelector.default(languages=['fr', 'es'])
+    b = next(d for d in s.displayer if isinstance(d, MultiLangTextBuilder))
+    assert b.languages == ('fr', 'es')
 
 
 # --------------------------------------------------- displayer selection in form

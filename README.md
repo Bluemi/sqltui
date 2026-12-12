@@ -115,7 +115,29 @@ class Product(SQLModel, table=True):
 ```
 
 The widget renders one text area per language. An empty field is seeded with `en` and
-`de-informal` (the seed languages are currently hardcoded).
+`de-informal`. The languages are configurable via `WidgetSelector.default()`:
+
+```python
+from sqltui.widget_builder.selector import WidgetSelector
+
+selector = WidgetSelector.default(languages=['en', 'de-informal', 'fr'])
+product = build(Product, selector)
+```
+
+To configure languages for a single field only, register a customized
+`MultiLangTextBuilder` instead (see the next section):
+
+```python
+from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
+
+selector = WidgetSelector.default().with_displayer(
+    MultiLangTextBuilder(languages=['en', 'de-informal', 'fr']).for_field('desc'),
+    append=False,
+)
+```
+
+Languages already present in a field's value get a text area as well, so existing
+entries are neither hidden nor lost.
 
 ## Customizing widgets
 

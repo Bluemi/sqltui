@@ -1,10 +1,12 @@
+from collections.abc import Sequence
+
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
 from sqltui.widget_builder.booleans import SimpleBoolBuilder
 from sqltui.widget_builder.dates import SimpleDateBuilder, SimpleDateTimeBuilder, SimpleTimeBuilder
 from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
 from sqltui.widget_builder.numbers import SimpleNumberBuilder
 from sqltui.widget_builder.relationship import RelationshipManyBuilder, RelationshipSingleBuilder
-from sqltui.widget_builder.text import LoadTextFromFileBuilder, SimpleTextBuilder
+from sqltui.widget_builder.text import SimpleTextBuilder
 
 
 class WidgetSelector:
@@ -35,12 +37,12 @@ class WidgetSelector:
         return self
 
     @staticmethod
-    def default():
+    def default(languages: Sequence[str] | None = None):
         return WidgetSelector(
             [
-                SimpleTextBuilder(), MultiLangTextBuilder(), SimpleDateTimeBuilder(), SimpleDateBuilder(),
-                SimpleTimeBuilder(), SimpleNumberBuilder(),
-                SimpleBoolBuilder(), RelationshipManyBuilder(), RelationshipSingleBuilder()
+                SimpleTextBuilder(), MultiLangTextBuilder(languages), SimpleDateTimeBuilder(), SimpleDateBuilder(),
+                SimpleTimeBuilder(), SimpleNumberBuilder(), SimpleBoolBuilder(), RelationshipManyBuilder(),
+                RelationshipSingleBuilder()
             ],
-            [LoadTextFromFileBuilder()]
+            []
         )

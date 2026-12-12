@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any, TYPE_CHECKING
 
 from pydantic_core import core_schema
@@ -16,6 +17,10 @@ from sqltui.widget_builder.base_widget_builder import (
 )
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
+
+# languages seeded into an empty MultiLangStr field and rendered as text areas;
+# pass ``languages`` to MultiLangTextBuilder/MultiLangTextWidget to override
+DEFAULT_LANGUAGES: tuple[str, ...] = ('en', 'de-informal')
 
 
 class MultiLangStr(MutableDict):
@@ -40,21 +45,34 @@ class MultiLangTextWidget(InputBorderMixin, Horizontal):
         }
         """
 
-    def __init__(self, field_info: TuiFieldInfo, **kwargs):
+    def __init__(
+            self,
+            field_info: TuiFieldInfo,
+            languages: Sequence[str] | None = None,
+            **kwargs,
+    ):
         super().__init__(**kwargs)
         self.field_info = field_info
+        self.languages = tuple(languages) if languages is not None else DEFAULT_LANGUAGES
         self._init_border()
 
     def _normalize_value(self):
         if self.field_info.current_value is None:
-            self.field_info.current_value = MultiLangStr({'en': '', 'de-informal': ''})
+            self.field_info.current_value = MultiLangStr(
+                {lang: '' for lang in self.languages}
+            )
 
     def compose(self) -> ComposeResult:
         self._normalize_value()
-        for lang, value in self.field_info.current_value.items():
+        value = self.field_info.current_value
+        # render the configured languages (in order) plus any languages already
+        # present in the value, so existing entries are neither hidden nor lost
+        langs = list(self.languages)
+        langs += [lang for lang in value if lang not in self.languages]
+        for lang in langs:
             with Vertical():
                 yield Label(lang)
-                yield TextArea(value or '', placeholder=lang, id=f'text_input_{lang}', name=lang)
+                yield TextArea(value.get(lang, ''), placeholder=lang, id=f'text_input_{lang}', name=lang)
 
     @on(TextArea.Changed)
     def handle_text_change(self, event: TextArea.Changed) -> None:
@@ -72,11 +90,15 @@ class MultiLangTextWidget(InputBorderMixin, Horizontal):
 
 
 class MultiLangTextBuilder(WidgetBuilder):
+    def __init__(self, languages: Sequence[str] | None = None):
+        super().__init__()
+        self.languages = tuple(languages) if languages is not None else DEFAULT_LANGUAGES
+
     def name(self) -> str:
         return 'Edit'
 
     def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
-        return MultiLangTextWidget(field_info)
+        return MultiLangTextWidget(field_info, languages=self.languages)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
         return self.can_load_type(field_info, MultiLangStr)
