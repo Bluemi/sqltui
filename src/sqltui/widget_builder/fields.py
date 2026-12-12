@@ -92,21 +92,21 @@ class FieldsInputWidget(Widget):
         FieldsInputWidget .field-border.field-untouched MaskedInput,
         FieldsInputWidget .field-border.field-untouched Switch,
         FieldsInputWidget .field-border.field-untouched RadioSet {
-            border: tall #c0c0c0;
+            border: tall #35476b;
         }
         FieldsInputWidget .field-border.field-valid TextArea,
         FieldsInputWidget .field-border.field-valid Input,
         FieldsInputWidget .field-border.field-valid MaskedInput,
         FieldsInputWidget .field-border.field-valid Switch,
         FieldsInputWidget .field-border.field-valid RadioSet {
-            border: tall #81c784;
+            border: tall #2c5919;
         }
         FieldsInputWidget .field-border.field-invalid TextArea,
         FieldsInputWidget .field-border.field-invalid Input,
         FieldsInputWidget .field-border.field-invalid MaskedInput,
         FieldsInputWidget .field-border.field-invalid Switch,
         FieldsInputWidget .field-border.field-invalid RadioSet {
-            border: tall #e57373;
+            border: tall #652c19;
         }
         """
 
