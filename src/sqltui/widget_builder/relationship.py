@@ -6,11 +6,12 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.widget import Widget
-from textual.widgets import ListView, Label, Button, ListItem
+from textual.widgets import Button, Label, ListItem, ListView
 
-from sqltui.model import TuiFieldInfo, RelationshipType, get_class_fields
+from sqltui.model import RelationshipType, TuiFieldInfo, get_class_fields
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
 from sqltui.widget_builder.fields import CancelMessage, DoneMessage, FieldsInputWidget
+
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 

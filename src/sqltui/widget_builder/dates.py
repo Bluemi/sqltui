@@ -1,23 +1,24 @@
-from typing import TYPE_CHECKING
 import calendar
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
+from typing import TYPE_CHECKING, ClassVar
 
 from textual import on
 from textual.app import ComposeResult
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.containers import Horizontal
+from textual.validation import ValidationResult, Validator
 from textual.widget import Widget
-from textual.widgets import RadioButton, RadioSet, MaskedInput
-from textual.validation import Validator, ValidationResult
+from textual.widgets import MaskedInput, RadioButton, RadioSet
 
 from sqltui.model import FieldConstraints, TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import (
-    WidgetBuilder,
     FieldLoadDone,
     FieldValueChanged,
     InputBorderMixin,
+    WidgetBuilder,
 )
+
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
@@ -89,7 +90,7 @@ class TimeValidator(Validator):
 
 
 class VimRadioSet(RadioSet):
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         Binding("j", "next_button", "Next", show=False),
         Binding("k", "previous_button", "Previous", show=False),
     ]

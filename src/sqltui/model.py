@@ -1,12 +1,12 @@
 import copy
 import operator
 import types
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import dataclass
 from datetime import date, time
 from decimal import Decimal, InvalidOperation
 from enum import Enum
-from typing import Any, Union, get_args, get_origin, Callable
+from typing import Any, Union, get_args, get_origin
 
 from pydantic_core import PydanticUndefined
 from sqlalchemy import inspect

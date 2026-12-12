@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic_core import core_schema
 from sqlalchemy.ext.mutable import MutableDict
@@ -11,10 +11,11 @@ from textual.widgets import Label, TextArea
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import (
-    WidgetBuilder,
     FieldValueChanged,
     InputBorderMixin,
+    WidgetBuilder,
 )
+
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 

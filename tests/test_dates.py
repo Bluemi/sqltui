@@ -6,13 +6,12 @@ import pytest
 
 from sqltui.model import FieldConstraints
 from sqltui.widget_builder.dates import (
-    DateValidator,
     DateTimeValidator,
+    DateValidator,
     TimeValidator,
     format_datetime,
     weekly,
 )
-
 
 # ------------------------------------------------------------------ formatting
 

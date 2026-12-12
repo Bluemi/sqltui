@@ -1,13 +1,13 @@
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from textual import on
 from textual.app import ComposeResult
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.containers import Horizontal
 from textual.widget import Widget
-from textual.widgets import DirectoryTree, Button, TextArea
+from textual.widgets import Button, DirectoryTree, TextArea
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import (
@@ -76,7 +76,7 @@ class SimpleTextBuilder(WidgetBuilder):
 
 
 class FilteredDirectoryTree(DirectoryTree):
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         Binding("ctrl+h", "toggle_hidden", "Toggle hidden files"),
     ]
 
@@ -95,7 +95,7 @@ class FilteredDirectoryTree(DirectoryTree):
 
 
 class LoadTextFromFileWidget(Horizontal):
-    BINDINGS = [("escape", "cancel", "Cancel")]
+    BINDINGS: ClassVar[list[BindingType]] = [("escape", "cancel", "Cancel")]
 
     DEFAULT_CSS = """
         LoadTextFromFileWidget {

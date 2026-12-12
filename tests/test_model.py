@@ -14,7 +14,6 @@ from sqltui.model import (
     is_nullable,
 )
 
-
 # ---------------------------------------------------------------- is_nullable
 
 @pytest.mark.parametrize('tp,expected', [

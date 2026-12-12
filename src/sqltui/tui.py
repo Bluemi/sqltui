@@ -3,11 +3,11 @@ import os
 from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 
+from sqlmodel import SQLModel
 from textual import on
 from textual.app import App, ComposeResult
 from textual.pilot import Pilot
 from textual.widgets import Button
-from sqlmodel import SQLModel
 
 from .model import TuiFieldInfo, get_class_fields
 from .widget_builder.fields import (

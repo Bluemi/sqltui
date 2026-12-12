@@ -8,15 +8,22 @@ from sqltui.model import FieldConstraints, RelationshipType, TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import CustomWidgetBuilder
 from sqltui.widget_builder.booleans import SimpleBoolBuilder
 from sqltui.widget_builder.dates import (
+    SelectDateBuilder,
     SimpleDateBuilder,
     SimpleDateTimeBuilder,
     SimpleTimeBuilder,
-    SelectDateBuilder,
 )
-from sqltui.widget_builder.fields import FallbackDisplayer, DisplayFieldWidget, create_display_widget
+from sqltui.widget_builder.fields import (
+    DisplayFieldWidget,
+    FallbackDisplayer,
+    create_display_widget,
+)
 from sqltui.widget_builder.multi_lang_str import MultiLangStr, MultiLangTextBuilder
 from sqltui.widget_builder.numbers import SimpleNumberBuilder
-from sqltui.widget_builder.relationship import RelationshipManyBuilder, RelationshipSingleBuilder
+from sqltui.widget_builder.relationship import (
+    RelationshipManyBuilder,
+    RelationshipSingleBuilder,
+)
 from sqltui.widget_builder.selector import WidgetSelector
 from sqltui.widget_builder.text import LoadTextFromFileBuilder, SimpleTextBuilder
 
@@ -91,8 +98,8 @@ def test_multilang_builder_languages():
 
 
 def test_select_date_builder():
-    assert SelectDateBuilder(lambda: []).can_load(make_field_info(datetime))
-    assert not SelectDateBuilder(lambda: []).can_load(make_field_info(date))
+    assert SelectDateBuilder(list).can_load(make_field_info(datetime))
+    assert not SelectDateBuilder(list).can_load(make_field_info(date))
 
 
 def test_load_text_from_file_builder():

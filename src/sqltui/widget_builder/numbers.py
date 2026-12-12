@@ -1,8 +1,9 @@
-from typing import Literal, TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
+
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.validation import Validator, ValidationResult
+from textual.validation import ValidationResult, Validator
 from textual.widget import Widget
 from textual.widgets import Input
 

@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal
@@ -6,12 +8,11 @@ from textual.widgets import Switch
 
 from sqltui.model import TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import (
-    WidgetBuilder,
     FieldLoadDone,
     InputBorderMixin,
+    WidgetBuilder,
 )
 
-from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
