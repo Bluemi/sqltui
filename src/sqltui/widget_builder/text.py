@@ -10,13 +10,18 @@ from textual.widget import Widget
 from textual.widgets import DirectoryTree, Button, TextArea
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone, FieldValueChanged
+from sqltui.widget_builder.base_widget_builder import (
+    FieldLoadDone,
+    FieldValueChanged,
+    InputBorderMixin,
+    WidgetBuilder,
+)
 
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
 
-class SimpleTextWidget(Horizontal):
+class SimpleTextWidget(InputBorderMixin, Horizontal):
     DEFAULT_CSS = """
         MultiLangTextWidget {
             height: auto;
@@ -33,6 +38,7 @@ class SimpleTextWidget(Horizontal):
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
         super().__init__(**kwargs)
         self.field_info = field_info
+        self._init_border()
 
     def compose(self) -> ComposeResult:
         yield TextArea(self.field_info.current_value or '', placeholder=self.field_info.name, id='text_input')
@@ -40,6 +46,7 @@ class SimpleTextWidget(Horizontal):
     @on(TextArea.Changed, "#text_input")
     def handle_name_change(self, event: TextArea.Changed) -> None:
         self.field_info.current_value = event.text_area.text
+        self._refresh_border()
         self.post_message(FieldValueChanged(self.field_info))
 
 

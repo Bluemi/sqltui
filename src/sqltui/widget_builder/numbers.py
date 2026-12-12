@@ -6,19 +6,19 @@ from textual.widget import Widget
 from textual.widgets import Input
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import FieldLoadDone, FieldValueChanged, WidgetBuilder, split_types
+from sqltui.widget_builder.base_widget_builder import (
+    FieldLoadDone,
+    FieldValueChanged,
+    InputBorderMixin,
+    WidgetBuilder,
+    split_types,
+)
 
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
 
-class SimpleNumberWidget(Horizontal):
-    DEFAULT_CSS = """
-    SimpleNumberWidget Input.invalid {
-        border: tall red;
-    }
-    """
-
+class SimpleNumberWidget(InputBorderMixin, Horizontal):
     def __init__(
         self,
         field_info: TuiFieldInfo,
@@ -28,6 +28,8 @@ class SimpleNumberWidget(Horizontal):
         super().__init__(**kwargs)
         self.field_info = field_info
         self.number_type = number_type
+        self._parse_error = False
+        self._init_border()
 
     def compose(self) -> ComposeResult:
         value = "" if self.field_info.current_value is None else str(self.field_info.current_value)
@@ -39,23 +41,31 @@ class SimpleNumberWidget(Horizontal):
             return 0 if self.number_type == "int" else 0.0
         return int(stripped) if self.number_type == "int" else float(stripped)
 
+    def _is_input_valid(self) -> bool:
+        return not self._parse_error and self.field_info.is_valid
+
+    def _has_input_error(self) -> bool:
+        return self._parse_error
+
     @on(Input.Changed, "#number_input")
     def handle_value_change(self, event: Input.Changed) -> None:
         try:
             self.field_info.current_value = self._parse(event.value)
-            event.input.remove_class("invalid")
+            self._parse_error = False
             self.post_message(FieldValueChanged(self.field_info))
         except ValueError:
-            event.input.add_class("invalid")
+            self._parse_error = True
+        self._refresh_border()
 
     @on(Input.Submitted, "#number_input")
     def handle_submit(self, event: Input.Submitted) -> None:
         try:
             self.field_info.current_value = self._parse(event.value)
-            event.input.remove_class("invalid")
+            self._parse_error = False
             self.post_message(FieldLoadDone(self.field_info))
         except ValueError:
-            event.input.add_class("invalid")
+            self._parse_error = True
+        self._refresh_border()
 
 
 class SimpleNumberBuilder(WidgetBuilder):

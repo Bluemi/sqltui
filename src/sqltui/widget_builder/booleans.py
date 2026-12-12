@@ -5,17 +5,22 @@ from textual.widget import Widget
 from textual.widgets import Switch
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone
+from sqltui.widget_builder.base_widget_builder import (
+    WidgetBuilder,
+    FieldLoadDone,
+    InputBorderMixin,
+)
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
 
-class SimpleBoolWidget(Horizontal):
+class SimpleBoolWidget(InputBorderMixin, Horizontal):
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
         super().__init__(**kwargs)
         self.field_info = field_info
+        self._init_border()
 
     def compose(self) -> ComposeResult:
         yield Switch(value=bool(self.field_info.current_value), id="bool_switch")
@@ -23,6 +28,7 @@ class SimpleBoolWidget(Horizontal):
     @on(Switch.Changed, "#bool_switch")
     def handle_switch_change(self, event: Switch.Changed) -> None:
         self.field_info.current_value = event.value
+        self._refresh_border()
         self.post_message(FieldLoadDone(self.field_info))
 
 

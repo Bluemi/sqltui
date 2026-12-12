@@ -9,7 +9,11 @@ from textual.widget import Widget
 from textual.widgets import Label, TextArea
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldValueChanged
+from sqltui.widget_builder.base_widget_builder import (
+    WidgetBuilder,
+    FieldValueChanged,
+    InputBorderMixin,
+)
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
@@ -22,7 +26,7 @@ class MultiLangStr(MutableDict):
         )
 
 
-class MultiLangTextWidget(Horizontal):
+class MultiLangTextWidget(InputBorderMixin, Horizontal):
     DEFAULT_CSS = """
         MultiLangTextWidget {
             height: auto;
@@ -39,6 +43,7 @@ class MultiLangTextWidget(Horizontal):
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
         super().__init__(**kwargs)
         self.field_info = field_info
+        self._init_border()
 
     def _normalize_value(self):
         if self.field_info.current_value is None:
@@ -55,6 +60,7 @@ class MultiLangTextWidget(Horizontal):
     def handle_text_change(self, event: TextArea.Changed) -> None:
         lang = event.text_area.name  # or event.text_area.id
         self.field_info.current_value[lang] = event.text_area.text
+        self._refresh_border()
         self.post_message(FieldValueChanged(self.field_info))
 
 

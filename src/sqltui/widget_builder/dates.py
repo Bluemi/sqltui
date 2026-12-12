@@ -12,7 +12,12 @@ from textual.widgets import RadioButton, RadioSet, MaskedInput
 from textual.validation import Function, Validator, ValidationResult
 
 from sqltui.model import TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import WidgetBuilder, FieldLoadDone, FieldValueChanged
+from sqltui.widget_builder.base_widget_builder import (
+    WidgetBuilder,
+    FieldLoadDone,
+    FieldValueChanged,
+    InputBorderMixin,
+)
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
@@ -63,14 +68,10 @@ def _format_option(dt: datetime) -> str:
     return dt.strftime(f"%a {DATETIME_FORMAT}")
 
 
-class SelectDateWidget(Horizontal):
+class SelectDateWidget(InputBorderMixin, Horizontal):
     DEFAULT_CSS = """
     SelectDateWidget {
         height: auto;
-    }
-
-    SelectDateWidget Input.-invalid {
-        border: tall red;
     }
     """
 
@@ -84,6 +85,8 @@ class SelectDateWidget(Horizontal):
         self.field_info = field_info
         self.date_options = date_options
         self._options: list[datetime | None] = []
+        self._input_invalid = False
+        self._init_border()
 
     def _make_input(self) -> MaskedInput:
         initial = (
@@ -129,15 +132,27 @@ class SelectDateWidget(Horizontal):
             self.call_after_refresh(date_input.focus)
         else:
             self.field_info.current_value = selected
+            self._refresh_border()
             self.post_message(FieldLoadDone(self.field_info))
+
+    def _is_input_valid(self) -> bool:
+        # a partially typed (template-invalid) date keeps the previous value,
+        # so the input's own validity must be checked as well
+        return not self._input_invalid and self.field_info.is_valid
+
+    def _has_input_error(self) -> bool:
+        return self._input_invalid
 
     @on(MaskedInput.Changed, "#date_input")
     def handle_input_change(self, event: MaskedInput.Changed) -> None:
-        if event.validation_result and event.validation_result.is_valid:
+        result = event.validation_result
+        self._input_invalid = bool(result and not result.is_valid)
+        if result and result.is_valid:
             self.field_info.current_value = datetime.strptime(
                 event.value.strip(), DATETIME_FORMAT
             )
             self.post_message(FieldLoadDone(self.field_info))
+        self._refresh_border()
 
 
 class SelectDateBuilder(WidgetBuilder):
@@ -155,20 +170,18 @@ class SelectDateBuilder(WidgetBuilder):
         return self.can_load_type(field_info, datetime)
 
 
-class SimpleDateWidget(Horizontal):
+class SimpleDateWidget(InputBorderMixin, Horizontal):
     DEFAULT_CSS = """
     SimpleDateWidget {
         height: auto;
-    }
-
-    SimpleDateWidget MaskedInput.-invalid {
-        border: tall red;
     }
     """
 
     def __init__(self, field_info: TuiFieldInfo, **kwargs):
         super().__init__(**kwargs)
         self.field_info = field_info
+        self._input_invalid = False
+        self._init_border()
 
     def compose(self) -> ComposeResult:
         current: datetime | None = self.field_info.current_value
@@ -180,11 +193,22 @@ class SimpleDateWidget(Horizontal):
             id="date_input",
         )
 
+    def _is_input_valid(self) -> bool:
+        # a partially typed (template-invalid) date keeps the previous value,
+        # so the input's own validity must be checked as well
+        return not self._input_invalid and self.field_info.is_valid
+
+    def _has_input_error(self) -> bool:
+        return self._input_invalid
+
     @on(MaskedInput.Changed, "#date_input")
     def handle_date_change(self, event: MaskedInput.Changed) -> None:
-        if event.validation_result and event.validation_result.is_valid:
+        result = event.validation_result
+        self._input_invalid = bool(result and not result.is_valid)
+        if result and result.is_valid:
             self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
             self.post_message(FieldValueChanged(self.field_info))
+        self._refresh_border()
 
 
 class SimpleDateBuilder(WidgetBuilder):

@@ -3,12 +3,14 @@ from typing import Union, get_args, get_origin, TYPE_CHECKING
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Container
 
+from textual.events import DescendantFocus
 from textual.message import Message
 from textual.widget import Widget
 
+from ..model import TuiFieldInfo
+
 if TYPE_CHECKING:
     from .selector import WidgetSelector
-    from ..model import TuiFieldInfo
 
 
 class FieldLoadDone(Message):
@@ -27,6 +29,76 @@ class FieldValueChanged(Message):
     def __init__(self, field_info: TuiFieldInfo) -> None:
         self.field_info = field_info
         super().__init__()
+
+
+class InputBorderMixin:
+    """Three-state border feedback for a field's input widget.
+
+    The host widget carries one of three CSS classes (styled in
+    ``FieldsInputWidget.DEFAULT_CSS``):
+
+    - ``field-untouched``: the field has not been interacted with yet (blue)
+    - ``field-valid``: the field holds a valid value (green)
+    - ``field-invalid``: the field holds an invalid value (red)
+
+    A field counts as touched once it is created with a non-``None`` value or
+    once its input receives focus. Hosts must call :meth:`_init_border` from
+    ``__init__`` (after ``field_info`` is set) and :meth:`_refresh_border`
+    whenever ``field_info.current_value`` or the input's validity changes.
+    """
+
+    field_info: TuiFieldInfo
+
+    _touched: bool = False
+
+    def _init_border(self) -> None:
+        """Initialize the border state; call from ``__init__``."""
+        self._touched = self.field_info.current_value is not None
+        self._refresh_border()
+
+    def on_descendant_focus(self, _event: DescendantFocus) -> None:
+        """Mark the field as touched when one of its inputs gets focus.
+
+        Named after Textual's naming-convention dispatch, because ``@on``
+        handlers are only collected on classes that use the message-pump
+        metaclass, not on plain mixins.
+        """
+        if not self._touched:
+            self._touched = True
+            self._refresh_border()
+
+    def _is_input_valid(self) -> bool:
+        """Whether the input currently holds a valid value.
+
+        Hosts may override this to account for widget-local errors (e.g. a
+        number that fails to parse).
+        """
+        return self.field_info.is_valid
+
+    def _has_input_error(self) -> bool:
+        """Whether the input currently signals a widget-local error.
+
+        Hosts may override this (e.g. a number that fails to parse or a date
+        that does not match the template). A local error implies the field
+        has been interacted with, even if no value was stored.
+        """
+        return False
+
+    def _refresh_border(self) -> None:
+        """Recompute the border state class; call after value changes."""
+        if self.field_info.current_value is not None or self._has_input_error():
+            # a field that holds a value (or shows a local error) has been
+            # interacted with, even if that happened programmatically
+            self._touched = True
+        if not self._touched:
+            state = 'untouched'
+        elif self._is_input_valid():
+            state = 'valid'
+        else:
+            state = 'invalid'
+        self.add_class('field-border')
+        for name in ('untouched', 'valid', 'invalid'):
+            self.set_class(name == state, f'field-{name}')
 
 
 def split_types(tp: type) -> set[type]:
