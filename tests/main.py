@@ -13,13 +13,13 @@ from sqltui.widget_builder.selector import WidgetSelector
 class Event(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
-    title: str = Field(title='Title')
-    price: float = Field(title='Event Price')
-    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)), title='Description')
-    start_date: datetime = Field(title='Start Date')
-    end_date: datetime = Field(title='End Date')
+    title: str = Field(title='Title', default='Titel', min_length=1)
+    price: float = Field(title='Event Price', decimal_places=2)
+    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)), default_factory=datetime.now, title='Description', min_length=1)
+    start_date: datetime = Field(title='Start Date', default_factory=datetime.now)
+    end_date: datetime = Field(title='End Date', default=datetime.fromisoformat('2026-12-12'))
 
-    is_public: bool = Field(title='Is Public')
+    is_public: bool = Field(title='Is Public', default=True)
 
     visitors: list[User] = Relationship(back_populates='event')
 
@@ -30,6 +30,7 @@ class Event(SQLModel, table=True):
 class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(title='Name')
+    age: int | None = Field(title='Age')
 
     event_id: Optional[int] = Field(default=None, foreign_key='event.id')
     event: Optional[Event] = Relationship(back_populates='visitors')

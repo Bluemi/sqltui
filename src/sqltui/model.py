@@ -1,7 +1,7 @@
 import types
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Union, get_args, get_origin
+from typing import Any, Union, get_args, get_origin, Callable
 
 from pydantic_core import PydanticUndefined
 from sqlalchemy import inspect
@@ -16,7 +16,7 @@ class RelationshipType(Enum):
     MANY = 2
 
 
-def is_nullable(tp: type) -> bool:
+def is_nullable(tp: type | None) -> bool:
     """Whether ``None`` is an allowed value for the given type annotation."""
     if tp is None:
         return True
@@ -31,6 +31,41 @@ def is_nullable(tp: type) -> bool:
     return tp is type(None)
 
 
+@dataclass(frozen=True)
+class FieldConstraints:
+    min_length: int | None = None
+    max_length: int | None = None
+    max_digits: int | None = None
+    decimal_places: int | None = None
+    gt: Any = None
+    ge: Any = None
+    lt: Any = None
+    le: Any = None
+    multiple_of: Any = None
+
+
+def get_field_constraints(field_info: FieldInfo) -> FieldConstraints:
+    values: dict[str, Any] = {
+        "min_length": None,
+        "max_length": None,
+        "max_digits": None,
+        "decimal_places": None,
+        "gt": None,
+        "ge": None,
+        "lt": None,
+        "le": None,
+        "multiple_of": None,
+    }
+
+    for meta in field_info.metadata:
+        for attr in values:
+            val = getattr(meta, attr, None)
+            if val is not None:
+                values[attr] = val
+
+    return FieldConstraints(**values)
+
+
 @dataclass
 class TuiFieldInfo:
     name: str
@@ -39,7 +74,10 @@ class TuiFieldInfo:
     field_type: type
     relationship_type: RelationshipType
     current_value: Any
+    constrains: FieldConstraints
     back_populates: str | None = None
+    default: Any = None
+    default_factory: Callable[[], Any] | None = None
 
     def get_title(self) -> str:
         return self.title or self.name
@@ -92,6 +130,9 @@ def get_class_fields(
             relationship_type=RelationshipType.NONE,
             current_value=getattr(instance, name) if instance is not None else None,
             title=field.title,
+            default=field.default,
+            default_factory=field.default_factory,
+            constrains=get_field_constraints(field),
         )
 
     for name, rel_prop in inspect(cls).relationships.items():
@@ -110,6 +151,7 @@ def get_class_fields(
             current_value=getattr(instance, name) if instance is not None else None,
             title=title,
             back_populates=rel_prop.back_populates,
+            constrains=FieldConstraints(),
         )
     return fields
 
