@@ -10,7 +10,7 @@
 ## Running things
 
 - `./run.sh` → runs the interactive demo via `uv run sqltui` (needs a TTY; it launches a Textual app).
-- `./run.sh t` → runs pytest, but **this is broken**: pytest is not in dependencies or `uv.lock`, and the repo has no test files. There is effectively no test suite; verification means running the demo or exercising the API.
+- `./run.sh t` → runs pytest; the `dev` dependency group in `pyproject.toml` provides pytest, tests live in `tests/` (`test_model.py` field introspection/constraints, `test_builders.py` widget selection, `test_dates.py` `weekly()`/validators, `test_tui.py` headless end-to-end `build()` runs driven via `on_ready(pilot)`).
 - The `sqltui` console script (`[project.scripts] sqltui = "sqltui:main"`) runs the interactive demo from `src/sqltui/demo.py`; `__init__.py` exposes `main` as a lazy wrapper around `sqltui.demo.main`.
 - `database.db` is gitignored; nothing references it anymore (it was used by the removed `tests/main.py` demo).
 

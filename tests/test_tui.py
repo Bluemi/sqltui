@@ -1,0 +1,157 @@
+"""End-to-end tests for :func:`sqltui.build` using the headless mode."""
+
+import asyncio
+
+import pytest
+from sqlmodel import Field, Relationship, SQLModel
+from textual.widgets import Button, Switch
+
+import sqltui.tui
+from sqltui import build
+from sqltui.widget_builder.fields import FieldsInputWidget
+from sqltui.widget_builder.relationship import RelationshipManyWidget
+
+
+class Item(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(default='n/a')
+    quantity: int = Field(default=1, ge=0)
+    public: bool = Field(default=False)
+
+
+class Tag(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    text: str = Field(default='ok', min_length=1)
+
+
+# RelBox must be defined before RelNote: SQLModel cannot resolve a bare
+# ``RelBox | None`` forward reference, but ``list[RelNote]`` inside RelBox works.
+class RelBox(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = Field(default='box')
+    notes: list[RelNote] = Relationship(back_populates='box')
+
+
+class RelNote(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    label: str = Field(default='note')
+    box_id: int | None = Field(default=None, foreign_key='relbox.id')
+    box: RelBox | None = Relationship(back_populates='notes')
+
+
+# ------------------------------------------------------------------- basics
+
+def test_build_class_returns_new_instance_with_defaults():
+    result = build(Item, headless=True)
+    assert isinstance(result, Item)
+    assert result.id is None
+    assert result.name == 'n/a'
+    assert result.quantity == 1
+    assert result.public is False
+
+
+def test_build_instance_writes_values_back():
+    item = Item(name='bolt', quantity=7)
+    result = build(item, headless=True)
+    assert result is item
+    assert result.name == 'bolt'
+    assert result.quantity == 7
+
+
+def test_cancel_returns_none():
+    async def on_ready(pilot):
+        await pilot.click('#fields_cancel_btn')
+
+    assert build(Item, headless=True, on_ready=on_ready) is None
+
+
+# ------------------------------------------------------ driving the UI headless
+
+def test_on_ready_edits_values():
+    async def on_ready(pilot):
+        # TextArea has no .value property; .text fires TextArea.Changed
+        pilot.app.query_one('#text_input').text = 'edited'
+        pilot.app.query_one('#bool_switch', Switch).value = True
+
+    result = build(Item, headless=True, on_ready=on_ready)
+    assert result.name == 'edited'
+    assert result.public is True
+    # untouched fields keep their defaults
+    assert result.quantity == 1
+
+
+def test_invalid_values_do_not_block_a_headless_build():
+    async def on_ready(pilot):
+        # min_length=1 is violated; the Done button becomes disabled
+        pilot.app.query_one('#text_input').text = ''
+
+    tag = Tag()
+    result = build(tag, headless=True, on_ready=on_ready)
+    # the instance is returned as-is; the caller can inspect field validity
+    assert result is tag
+    assert result.text == ''
+
+
+# ---------------------------------------------------------------- relationships
+
+def test_relationship_instance_roundtrip():
+    box = RelBox(notes=[RelNote(label='keep')])
+    result = build(box, headless=True)
+    assert result is box
+    assert [n.label for n in result.notes] == ['keep']
+
+
+def test_add_many_relationship_instance_via_ui():
+    async def on_ready(pilot):
+        await pilot.pause()
+        many = pilot.app.query_one(RelationshipManyWidget)
+        await pilot.click(many.query_one('.add_btn', Button))
+        await pilot.pause()
+        # the nested sub-form gets its own Done button; click that one so the
+        # new instance is appended before the outer form is submitted
+        subform = many.query_one(FieldsInputWidget)
+        await pilot.click(subform.query_one('#done_btn', Button))
+        await pilot.pause()
+
+    result = build(RelBox, headless=True, on_ready=on_ready)
+    assert result is not None
+    assert len(result.notes) == 1
+    assert result.notes[0].label == 'note'
+
+
+# ------------------------------------------------------------------- headless
+
+def test_on_ready_requires_headless_mode():
+    async def on_ready(pilot):
+        pass
+
+    with pytest.raises(ValueError, match='headless'):
+        build(Item, headless=False, on_ready=on_ready)
+
+
+def test_build_inside_a_running_event_loop():
+    async def run():
+        return build(Item, headless=True)
+
+    result = asyncio.run(run())
+    assert isinstance(result, Item)
+    assert result.name == 'n/a'
+
+
+def test_env_headless(monkeypatch):
+    monkeypatch.setenv('SQLTUI_HEADLESS', '1')
+    assert isinstance(build(Item), Item)
+
+
+@pytest.mark.parametrize('value,expected', [
+    ('1', True),
+    ('true', True),
+    ('yes', True),
+    ('0', False),
+    ('false', False),
+    ('no', False),
+    ('', False),
+])
+def test_env_headless_parsing(monkeypatch, value, expected):
+    monkeypatch.setenv('SQLTUI_HEADLESS', value)
+    assert sqltui.tui._env_headless() is expected
