@@ -14,7 +14,7 @@ class Event(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
     title: str = Field(title='Title')
-    price: int | None = Field(title='Event Price')
+    price: float = Field(title='Event Price')
     desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)), title='Description')
     start_date: datetime = Field(title='Start Date')
     end_date: datetime = Field(title='End Date')

@@ -35,10 +35,10 @@ class SimpleNumberWidget(InputBorderMixin, Horizontal):
         value = "" if self.field_info.current_value is None else str(self.field_info.current_value)
         yield Input(value, placeholder=self.field_info.name, id="number_input")
 
-    def _parse(self, value: str) -> int | float:
+    def _parse(self, value: str) -> int | float | None:
         stripped = value.strip()
         if not stripped:
-            return 0 if self.number_type == "int" else 0.0
+            return None
         return int(stripped) if self.number_type == "int" else float(stripped)
 
     def _is_input_valid(self) -> bool:

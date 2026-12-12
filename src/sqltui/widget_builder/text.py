@@ -40,6 +40,13 @@ class SimpleTextWidget(InputBorderMixin, Horizontal):
         self.field_info = field_info
         self._init_border()
 
+    def _is_input_valid(self) -> bool:
+        return self.field_info.is_valid
+        # if not self.field_info.is_valid:
+        #     return False
+        # return self.allow_empty or bool(self.field_info.current_value)
+
+
     def compose(self) -> ComposeResult:
         yield TextArea(self.field_info.current_value or '', placeholder=self.field_info.name, id='text_input')
 
