@@ -24,5 +24,5 @@
 
 ## Gotchas
 
-- `build()` runs the app with `headless=False`; it blocks until the user presses "Done". Not scriptable/testable headlessly as-is.
+- Interactive `build()` blocks until the user presses "Done"/"Cancel". `build(headless=True)` (or `SQLTUI_HEADLESS=1`) runs it without a terminal via `run_test`, with an optional `on_ready(pilot)` coroutine to drive the UI; invalid values don't block the headless build.
 - Relationship editing (`widget_builder/relationship.py`) was recently reworked and is the least stable area; check git log before changing it.

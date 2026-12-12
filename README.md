@@ -29,6 +29,31 @@ event = build(Event)  # opens the form; returns the edited instance, or None on 
 `build()` also accepts an existing instance: its current field values pre-fill the
 form, and the edited values are written back onto it.
 
+## Headless mode
+
+`build(headless=True)` runs the form without a terminal, for scripts and tests. An
+optional `on_ready` coroutine is awaited with the app's
+[Pilot](https://textual.textualize.io/guide/testing/) once the form is mounted, so
+you can drive the UI:
+
+```python
+from sqltui import build
+
+
+async def fill(pilot):
+    pilot.app.query('TextArea')[0].text = 'buy milk'
+
+
+event = build(Event, headless=True, on_ready=fill)
+```
+
+After `on_ready` returns, the form clicks **Done** and `build()` returns the
+instance; invalid values don't block the build (the instance is returned as-is,
+so assert on field values in your tests). Ending the form via the pilot's Cancel
+button makes `build()` return `None`. Setting `SQLTUI_HEADLESS` to a truthy
+environment variable makes plain `build()` calls headless too; headless builds
+also work from inside a running event loop.
+
 ## Supported field types
 
 | Field type        | Widget                                        |
@@ -135,7 +160,6 @@ Development uses [uv](https://docs.astral.sh/uv/): `uv sync` then `uv run sqltui
 
 ## Limitations
 
-- `build()` runs an interactive, blocking Textual app; there is no headless mode.
 - `time` fields have minute precision.
 - No test suite yet.
 
