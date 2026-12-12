@@ -23,6 +23,10 @@ if TYPE_CHECKING:
 
 DATETIME_FORMAT = '%d.%m.%Y %H:%M'
 TEMPLATE = '09.09.9999 09:09'
+DATE_FORMAT = '%d.%m.%Y'
+DATE_TEMPLATE = '09.09.9999'
+TIME_FORMAT = '%H:%M'
+TIME_TEMPLATE = '09:09'
 
 def format_datetime(dt: datetime) -> str:
     return dt.strftime(DATETIME_FORMAT)
@@ -42,6 +46,42 @@ class DateTimeValidator(Validator):
             parsed = datetime.strptime(value.strip(), DATETIME_FORMAT)
         except ValueError:
             return self.failure(f"Expected format: {DATETIME_FORMAT}")
+        error = self.constraints.check(parsed)
+        if error is not None:
+            return self.failure(error)
+        return self.success()
+
+
+class DateValidator(Validator):
+    """Validates the date format and, optionally, the field's range constraints."""
+
+    def __init__(self, constraints: FieldConstraints | None = None):
+        super().__init__()
+        self.constraints = constraints or FieldConstraints()
+
+    def validate(self, value: str) -> ValidationResult:
+        try:
+            parsed = datetime.strptime(value.strip(), DATE_FORMAT).date()
+        except ValueError:
+            return self.failure(f"Expected format: {DATE_FORMAT}")
+        error = self.constraints.check(parsed)
+        if error is not None:
+            return self.failure(error)
+        return self.success()
+
+
+class TimeValidator(Validator):
+    """Validates the time format and, optionally, the field's range constraints."""
+
+    def __init__(self, constraints: FieldConstraints | None = None):
+        super().__init__()
+        self.constraints = constraints or FieldConstraints()
+
+    def validate(self, value: str) -> ValidationResult:
+        try:
+            parsed = datetime.strptime(value.strip(), TIME_FORMAT).time()
+        except ValueError:
+            return self.failure(f"Expected format: {TIME_FORMAT}")
         error = self.constraints.check(parsed)
         if error is not None:
             return self.failure(error)
@@ -163,9 +203,9 @@ class SelectDateBuilder(WidgetBuilder):
         return self.can_load_type(field_info, datetime)
 
 
-class SimpleDateWidget(InputBorderMixin, Horizontal):
+class SimpleDateTimeWidget(InputBorderMixin, Horizontal):
     DEFAULT_CSS = """
-    SimpleDateWidget {
+    SimpleDateTimeWidget {
         height: auto;
     }
     """
@@ -204,6 +244,58 @@ class SimpleDateWidget(InputBorderMixin, Horizontal):
         self._refresh_border()
 
 
+class SimpleDateTimeBuilder(WidgetBuilder):
+    def name(self) -> str:
+        return 'DateTime'
+
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
+        return SimpleDateTimeWidget(field_info)
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return self.can_load_type(field_info, datetime)
+
+
+class SimpleDateWidget(InputBorderMixin, Horizontal):
+    DEFAULT_CSS = """
+    SimpleDateWidget {
+        height: auto;
+    }
+    """
+
+    def __init__(self, field_info: TuiFieldInfo, **kwargs):
+        super().__init__(**kwargs)
+        self.field_info = field_info
+        self._input_invalid = False
+        self._init_border()
+
+    def compose(self) -> ComposeResult:
+        current: date | None = self.field_info.current_value
+        initial = current.strftime(DATE_FORMAT) if current is not None else ""
+        yield MaskedInput(
+            value=initial,
+            template=DATE_TEMPLATE,
+            validators=[DateValidator(self.field_info.constraints)],
+            id="date_input",
+        )
+
+    def _is_input_valid(self) -> bool:
+        # a partially typed (template-invalid) date keeps the previous value,
+        # so the input's own validity must be checked as well
+        return not self._input_invalid and self.field_info.is_valid
+
+    def _has_input_error(self) -> bool:
+        return self._input_invalid
+
+    @on(MaskedInput.Changed, "#date_input")
+    def handle_date_change(self, event: MaskedInput.Changed) -> None:
+        result = event.validation_result
+        self._input_invalid = bool(result and not result.is_valid)
+        if result and result.is_valid:
+            self.field_info.current_value = datetime.strptime(event.value.strip(), DATE_FORMAT).date()
+            self.post_message(FieldValueChanged(self.field_info))
+        self._refresh_border()
+
+
 class SimpleDateBuilder(WidgetBuilder):
     def name(self) -> str:
         return 'Date'
@@ -212,7 +304,60 @@ class SimpleDateBuilder(WidgetBuilder):
         return SimpleDateWidget(field_info)
 
     def can_load(self, field_info: TuiFieldInfo) -> bool:
-        return field_info.field_type == datetime
+        return self.can_load_type(field_info, date)
+
+
+class SimpleTimeWidget(InputBorderMixin, Horizontal):
+    DEFAULT_CSS = """
+    SimpleTimeWidget {
+        height: auto;
+    }
+    """
+
+    def __init__(self, field_info: TuiFieldInfo, **kwargs):
+        super().__init__(**kwargs)
+        self.field_info = field_info
+        self._input_invalid = False
+        self._init_border()
+
+    def compose(self) -> ComposeResult:
+        current: time | None = self.field_info.current_value
+        # 'is not None': time(0, 0) is falsy but still a valid value
+        initial = current.strftime(TIME_FORMAT) if current is not None else ""
+        yield MaskedInput(
+            value=initial,
+            template=TIME_TEMPLATE,
+            validators=[TimeValidator(self.field_info.constraints)],
+            id="date_input",
+        )
+
+    def _is_input_valid(self) -> bool:
+        # a partially typed (template-invalid) time keeps the previous value,
+        # so the input's own validity must be checked as well
+        return not self._input_invalid and self.field_info.is_valid
+
+    def _has_input_error(self) -> bool:
+        return self._input_invalid
+
+    @on(MaskedInput.Changed, "#date_input")
+    def handle_time_change(self, event: MaskedInput.Changed) -> None:
+        result = event.validation_result
+        self._input_invalid = bool(result and not result.is_valid)
+        if result and result.is_valid:
+            self.field_info.current_value = datetime.strptime(event.value.strip(), TIME_FORMAT).time()
+            self.post_message(FieldValueChanged(self.field_info))
+        self._refresh_border()
+
+
+class SimpleTimeBuilder(WidgetBuilder):
+    def name(self) -> str:
+        return 'Time'
+
+    def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
+        return SimpleTimeWidget(field_info)
+
+    def can_load(self, field_info: TuiFieldInfo) -> bool:
+        return self.can_load_type(field_info, time)
 
 
 type DaySpec = calendar.Day | int | str

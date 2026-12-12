@@ -1,6 +1,6 @@
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
 from sqltui.widget_builder.booleans import SimpleBoolBuilder
-from sqltui.widget_builder.dates import SimpleDateBuilder
+from sqltui.widget_builder.dates import SimpleDateBuilder, SimpleDateTimeBuilder, SimpleTimeBuilder
 from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
 from sqltui.widget_builder.numbers import SimpleNumberBuilder
 from sqltui.widget_builder.relationship import RelationshipManyBuilder, RelationshipSingleBuilder
@@ -38,7 +38,8 @@ class WidgetSelector:
     def default():
         return WidgetSelector(
             [
-                SimpleTextBuilder(), MultiLangTextBuilder(), SimpleDateBuilder(), SimpleNumberBuilder(),
+                SimpleTextBuilder(), MultiLangTextBuilder(), SimpleDateTimeBuilder(), SimpleDateBuilder(),
+                SimpleTimeBuilder(), SimpleNumberBuilder(),
                 SimpleBoolBuilder(), RelationshipManyBuilder(), RelationshipSingleBuilder()
             ],
             [LoadTextFromFileBuilder()]

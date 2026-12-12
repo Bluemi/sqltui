@@ -4,7 +4,7 @@ Run it with the ``sqltui`` console script (or ``./run.sh``): it opens a TUI
 form for a sample :class:`Event` model and prints the edited instance.
 """
 
-from datetime import datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, Relationship, SQLModel
@@ -23,6 +23,8 @@ class Event(SQLModel, table=True):
     desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)), title='Description')
     start_date: datetime = Field(title='Start Date', default_factory=datetime.now)
     end_date: datetime = Field(title='End Date', default=datetime.fromisoformat('2026-12-12'))
+    event_day: date | None = Field(title='Event Day')
+    doors_open: time | None = Field(title='Doors Open')
 
     is_public: bool = Field(title='Is Public', default=True)
 
