@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`sqltui` is a small (~1.2k LOC) Python library that builds Textual TUI forms from SQLModel models. Public API: `sqltui.build(ModelClassOrInstance, selector=None) -> T` (see `src/sqltui/build.py`).
+`sqltui` is a small (~1.2k LOC) Python library that builds Textual TUI forms from SQLModel models. Public API: `sqltui.build(ModelClassOrInstance, selector=None) -> T` (defined in `src/sqltui/tui.py`).
 
 ## Toolchain
 

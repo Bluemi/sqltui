@@ -1,4 +1,4 @@
-from .build import build
+from .tui import build
 from .widget_builder.dates import format_datetime, weekly
 from .widget_builder.multi_lang_str import MultiLangStr
 
