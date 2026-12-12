@@ -1,6 +1,7 @@
+import copy
 import operator
 import types
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from datetime import date, time
 from decimal import Decimal, InvalidOperation
@@ -149,6 +150,25 @@ def get_field_constraints(field_info: FieldInfo) -> FieldConstraints:
     return FieldConstraints(**values)
 
 
+def _get_default_value(field: FieldInfo) -> Any:
+    """Initial value for a field built without an instance: the ``default``
+    from ``Field()``, the value produced by ``default_factory``, or ``None``.
+
+    Mutable defaults are copied so later mutations (a widget editing the value,
+    or a nested relationship form reusing the same field) cannot alias the
+    shared default.
+    """
+    if field.default_factory is not None:
+        value = field.default_factory()
+    elif field.default is not PydanticUndefined:
+        value = field.default
+    else:
+        return None
+    if isinstance(value, (list, MutableMapping)):
+        value = copy.copy(value)
+    return value
+
+
 @dataclass
 class TuiFieldInfo:
     name: str
@@ -214,7 +234,7 @@ def get_class_fields(
             full_name=fn,
             field_type=field_type,
             relationship_type=RelationshipType.NONE,
-            current_value=getattr(instance, name) if instance is not None else None,
+            current_value=getattr(instance, name) if instance is not None else _get_default_value(field),
             title=field.title,
             default=field.default,
             default_factory=field.default_factory,

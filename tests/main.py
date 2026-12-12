@@ -30,7 +30,7 @@ class Event(SQLModel, table=True):
 class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(title='Name')
-    age: int | None = Field(title='Age')
+    age: int | None = Field(title='Age', default=18)
 
     event_id: Optional[int] = Field(default=None, foreign_key='event.id')
     event: Optional[Event] = Relationship(back_populates='visitors')
@@ -46,17 +46,18 @@ def main_build():
     selector = WidgetSelector.default().with_loader(SelectDateBuilder(weekly(('mon', '9:30'))).for_field(['start_date']))
     event = build(Event, selector)  # , widget_builder={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
 
-    print(event, event.visitors)
+    if event:
+        print(event, event.visitors)
 
-    # with Session(engine) as session :
-    #     session.add(event)
-    #     session.commit()
+        # with Session(engine) as session :
+        #     session.add(event)
+        #     session.commit()
 
-    # with Session (engine) as session :
-    #     events = session.exec(select (Event)).all()
-    #     print(f 'found {len(events)} events')
-    #     for ev in events:
-    #     print(ev, ev.visitors)
+        # with Session (engine) as session :
+        #     events = session.exec(select (Event)).all()
+        #     print(f 'found {len(events)} events')
+        #     for ev in events:
+        #     print(ev, ev.visitors)
 
 
 def main_edit():
