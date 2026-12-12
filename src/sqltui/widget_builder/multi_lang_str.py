@@ -59,7 +59,14 @@ class MultiLangTextWidget(InputBorderMixin, Horizontal):
     @on(TextArea.Changed)
     def handle_text_change(self, event: TextArea.Changed) -> None:
         lang = event.text_area.name  # or event.text_area.id
-        self.field_info.current_value[lang] = event.text_area.text
+        text = event.text_area.text
+        # hard-limit each language to max_length; assigning re-emits Changed,
+        # which is a no-op here since the truncated text already fits
+        max_length = self.field_info.constraints.max_length
+        if max_length is not None and len(text) > max_length:
+            text = text[:max_length]
+            event.text_area.text = text
+        self.field_info.current_value[lang] = text
         self._refresh_border()
         self.post_message(FieldValueChanged(self.field_info))
 

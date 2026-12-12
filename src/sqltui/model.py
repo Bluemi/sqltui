@@ -1,5 +1,9 @@
+import operator
 import types
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date, time
+from decimal import Decimal, InvalidOperation
 from enum import Enum
 from typing import Any, Union, get_args, get_origin, Callable
 
@@ -43,6 +47,85 @@ class FieldConstraints:
     le: Any = None
     multiple_of: Any = None
 
+    def check(self, value: Any) -> str | None:
+        """Return a human-readable error if ``value`` violates a constraint.
+
+        Returns ``None`` when the value satisfies every constraint (or when no
+        constraints are set). ``None`` values are always accepted here;
+        nullability is checked separately by :attr:`TuiFieldInfo.is_valid`.
+        """
+        if value is None or isinstance(value, bool):
+            return None
+        if isinstance(value, str):
+            return self._check_length(len(value), 'characters')
+        if isinstance(value, Mapping):
+            entries = list(value.values())
+            if entries and all(isinstance(v, str) for v in entries):
+                # text-like mapping (e.g. MultiLangStr): the length constraints
+                # apply to each entry's text, not to the number of entries
+                for text in entries:
+                    error = self._check_length(len(text), 'characters')
+                    if error is not None:
+                        return error
+                return None
+            return self._check_length(len(value), 'items')
+        if isinstance(value, (int, float, Decimal)):
+            return self._check_number(value)
+        if isinstance(value, (date, time)):  # datetime is a subclass of date
+            return self._check_bounds(value)
+        return None
+
+    def _check_length(self, length: int, unit: str) -> str | None:
+        if self.min_length is not None and length < self.min_length:
+            return f'Must be at least {self.min_length} {unit}'
+        if self.max_length is not None and length > self.max_length:
+            return f'Must be at most {self.max_length} {unit}'
+        return None
+
+    def _check_number(self, value: float | Decimal) -> str | None:
+        error = self._check_bounds(value)
+        if error is not None:
+            return error
+        if self.multiple_of is not None:
+            try:
+                # decimal arithmetic keeps checks like 0.3 % 0.1 exact
+                if Decimal(str(value)) % Decimal(str(self.multiple_of)) != 0:
+                    return f'Must be a multiple of {self.multiple_of}'
+            except InvalidOperation:
+                pass
+        if self.max_digits is not None or self.decimal_places is not None:
+            try:
+                digits = Decimal(str(value)).as_tuple()
+            except InvalidOperation:
+                return None
+            total = len(digits.digits)
+            fraction = -digits.exponent if digits.exponent < 0 else 0
+            if self.max_digits is not None and total > self.max_digits:
+                return f'Must have at most {self.max_digits} digits'
+            if self.decimal_places is not None and fraction > self.decimal_places:
+                return f'Must have at most {self.decimal_places} decimal places'
+        return None
+
+    def _check_bounds(self, value: Any) -> str | None:
+        """Compare ``value`` against gt/ge/lt/le; skip incommensurable bounds."""
+        for op, bound, message in (
+            (operator.gt, self.gt, f'Must be greater than {self.gt}'),
+            (operator.ge, self.ge, f'Must be at least {self.ge}'),
+            (operator.lt, self.lt, f'Must be less than {self.lt}'),
+            (operator.le, self.le, f'Must be at most {self.le}'),
+        ):
+            if bound is None:
+                continue
+            try:
+                satisfied = op(value, bound)
+            except TypeError:
+                # value and bound are not comparable (e.g. datetime vs date);
+                # this constraint cannot be checked, so skip it
+                continue
+            if not satisfied:
+                return message
+        return None
+
 
 def get_field_constraints(field_info: FieldInfo) -> FieldConstraints:
     values: dict[str, Any] = {
@@ -74,7 +157,7 @@ class TuiFieldInfo:
     field_type: type
     relationship_type: RelationshipType
     current_value: Any
-    constrains: FieldConstraints
+    constraints: FieldConstraints
     back_populates: str | None = None
     default: Any = None
     default_factory: Callable[[], Any] | None = None
@@ -86,14 +169,17 @@ class TuiFieldInfo:
     def is_valid(self) -> bool:
         """Whether the current value is acceptable for this field.
 
-        A field is invalid only when its value is ``None`` and the field's
-        type does not allow ``None``. Relationship fields are always valid:
-        their value starts as ``None`` and is only filled in when the user
-        edits the relationship.
+        A field is invalid when its value is ``None`` and the field's type does
+        not allow ``None``, or when the value violates one of the field's
+        constraints (see :meth:`FieldConstraints.check`). Relationship fields
+        are always valid: their value starts as ``None`` and is only filled in
+        when the user edits the relationship.
         """
         if self.relationship_type != RelationshipType.NONE:
             return True
-        return self.current_value is not None or is_nullable(self.field_type)
+        if self.current_value is None:
+            return is_nullable(self.field_type)
+        return self.constraints.check(self.current_value) is None
 
 
 def get_class_fields(
@@ -132,7 +218,7 @@ def get_class_fields(
             title=field.title,
             default=field.default,
             default_factory=field.default_factory,
-            constrains=get_field_constraints(field),
+            constraints=get_field_constraints(field),
         )
 
     for name, rel_prop in inspect(cls).relationships.items():
@@ -151,7 +237,7 @@ def get_class_fields(
             current_value=getattr(instance, name) if instance is not None else None,
             title=title,
             back_populates=rel_prop.back_populates,
-            constrains=FieldConstraints(),
+            constraints=FieldConstraints(),
         )
     return fields
 

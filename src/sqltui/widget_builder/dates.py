@@ -9,9 +9,9 @@ from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widget import Widget
 from textual.widgets import RadioButton, RadioSet, MaskedInput
-from textual.validation import Function, Validator, ValidationResult
+from textual.validation import Validator, ValidationResult
 
-from sqltui.model import TuiFieldInfo
+from sqltui.model import FieldConstraints, TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import (
     WidgetBuilder,
     FieldLoadDone,
@@ -30,31 +30,22 @@ def format_datetime(dt: datetime) -> str:
 CUSTOM_OPTION = "__custom__"
 
 
-def _is_valid_datetime(value: str) -> bool:
-    try:
-        datetime.strptime(value, DATETIME_FORMAT)
-        return True
-    except ValueError:
-        return False
-
-
-def _create_input(value: datetime | None = None) -> MaskedInput:
-    initial = value.strftime(DATETIME_FORMAT) if value else ""
-    return MaskedInput(
-        value=initial,
-        template=TEMPLATE,
-        validators=[Function(_is_valid_datetime, f"Expected {DATETIME_FORMAT}")],
-        id="date_input",
-    )
-
-
 class DateTimeValidator(Validator):
+    """Validates the date format and, optionally, the field's range constraints."""
+
+    def __init__(self, constraints: FieldConstraints | None = None):
+        super().__init__()
+        self.constraints = constraints or FieldConstraints()
+
     def validate(self, value: str) -> ValidationResult:
         try:
-            datetime.strptime(value.strip(), DATETIME_FORMAT)
-            return self.success()
+            parsed = datetime.strptime(value.strip(), DATETIME_FORMAT)
         except ValueError:
             return self.failure(f"Expected format: {DATETIME_FORMAT}")
+        error = self.constraints.check(parsed)
+        if error is not None:
+            return self.failure(error)
+        return self.success()
 
 
 class VimRadioSet(RadioSet):
@@ -97,12 +88,14 @@ class SelectDateWidget(InputBorderMixin, Horizontal):
         return MaskedInput(
             value=initial,
             template=TEMPLATE,
-            validators=[DateTimeValidator()],
+            validators=[DateTimeValidator(self.field_info.constraints)],
             id="date_input",
         )
 
     def compose(self) -> ComposeResult:
-        options = list(self.date_options())
+        # drop generated options that violate the field's range constraints
+        constraints = self.field_info.constraints
+        options = [dt for dt in self.date_options() if constraints.check(dt) is None]
         current = self.field_info.current_value
         buttons: list[RadioButton] = []
         self._options = []
@@ -189,7 +182,7 @@ class SimpleDateWidget(InputBorderMixin, Horizontal):
         yield MaskedInput(
             value=initial,
             template=TEMPLATE,
-            validators=[Function(_is_valid_datetime, f"Expected {DATETIME_FORMAT}")],
+            validators=[DateTimeValidator(self.field_info.constraints)],
             id="date_input",
         )
 

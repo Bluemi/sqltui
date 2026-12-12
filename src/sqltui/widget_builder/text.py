@@ -52,7 +52,14 @@ class SimpleTextWidget(InputBorderMixin, Horizontal):
 
     @on(TextArea.Changed, "#text_input")
     def handle_name_change(self, event: TextArea.Changed) -> None:
-        self.field_info.current_value = event.text_area.text
+        text = event.text_area.text
+        # hard-limit the input to max_length; assigning below re-emits Changed,
+        # which is a no-op here since the truncated text already fits
+        max_length = self.field_info.constraints.max_length
+        if max_length is not None and len(text) > max_length:
+            text = text[:max_length]
+            event.text_area.text = text
+        self.field_info.current_value = text
         self._refresh_border()
         self.post_message(FieldValueChanged(self.field_info))
 
@@ -122,10 +129,16 @@ class LoadTextFromFileWidget(Horizontal):
     @on(DirectoryTree.FileSelected, "#file_tree")
     def handle_file_selected(self, event: DirectoryTree.FileSelected) -> None:
         try:
-            self.field_info.current_value = event.path.read_text(encoding="utf-8")
-            self.post_message(FieldLoadDone(self.field_info))
+            text = event.path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
             self.notify(f"Failed to read file: {e}", severity="error")
+            return
+        error = self.field_info.constraints.check(text)
+        if error is not None:
+            self.notify(f"File content rejected: {error}", severity="error")
+            return
+        self.field_info.current_value = text
+        self.post_message(FieldLoadDone(self.field_info))
 
 
 class LoadTextFromFileBuilder(WidgetBuilder):

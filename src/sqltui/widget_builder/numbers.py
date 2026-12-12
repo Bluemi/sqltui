@@ -2,6 +2,7 @@ from typing import Literal, TYPE_CHECKING
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal
+from textual.validation import Validator, ValidationResult
 from textual.widget import Widget
 from textual.widgets import Input
 
@@ -16,6 +17,29 @@ from sqltui.widget_builder.base_widget_builder import (
 
 if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
+
+
+class NumberConstraintValidator(Validator):
+    """Rejects numbers that do not parse or violate the field's constraints."""
+
+    def __init__(self, field_info: TuiFieldInfo, number_type: Literal["number", "int"]):
+        super().__init__()
+        self.field_info = field_info
+        self.number_type = number_type
+
+    def validate(self, value: str) -> ValidationResult:
+        stripped = value.strip()
+        if not stripped:
+            return self.success()
+        try:
+            parsed = int(stripped) if self.number_type == "int" else float(stripped)
+        except ValueError:
+            expected = "an integer" if self.number_type == "int" else "a number"
+            return self.failure(f"Expected {expected}")
+        error = self.field_info.constraints.check(parsed)
+        if error is not None:
+            return self.failure(error)
+        return self.success()
 
 
 class SimpleNumberWidget(InputBorderMixin, Horizontal):
@@ -33,7 +57,12 @@ class SimpleNumberWidget(InputBorderMixin, Horizontal):
 
     def compose(self) -> ComposeResult:
         value = "" if self.field_info.current_value is None else str(self.field_info.current_value)
-        yield Input(value, placeholder=self.field_info.name, id="number_input")
+        yield Input(
+            value,
+            placeholder=self.field_info.name,
+            id="number_input",
+            validators=[NumberConstraintValidator(self.field_info, self.number_type)],
+        )
 
     def _parse(self, value: str) -> int | float | None:
         stripped = value.strip()
