@@ -2,7 +2,12 @@ from typing import TYPE_CHECKING
 
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import Horizontal, HorizontalGroup, Vertical, Widget
+from textual.containers import (
+    HorizontalGroup,
+    Vertical,
+    VerticalScroll,
+    Widget,
+)
 from textual.message import Message
 from textual.widgets import Button, Label
 
@@ -17,8 +22,14 @@ class DisplayFieldWidget(Widget):
     DEFAULT_CSS = """
         DisplayFieldWidget,
         DisplayFieldWidget Vertical,
+        /* value widgets that subclass Horizontal (number/bool inputs, ...)
+           default to height 1fr; keep them at content height */
         DisplayFieldWidget Horizontal {
             height: auto;
+        }
+        /* one blank line between fields */
+        DisplayFieldWidget {
+            margin-bottom: 1;
         }
         Label.field-name {
             height: auto;
@@ -27,6 +38,23 @@ class DisplayFieldWidget(Widget):
             color: #1e293b;
             text-style: bold;
             text-wrap: nowrap;
+        }
+        /* loader buttons sit below the displayer; amber to stand out from
+           the blue field labels. The Button.load-btn specificity is needed
+           to beat the theme's Button.-style-default rules; compact buttons
+           force border: none, so these render as solid chips. */
+        DisplayFieldWidget HorizontalGroup {
+            height: auto;
+            margin-top: 1;
+        }
+        DisplayFieldWidget Button.load-btn {
+            margin-right: 1;
+            background: #e5b567;
+            color: #1e293b;
+            text-style: bold;
+        }
+        DisplayFieldWidget Button.load-btn:hover {
+            background: #f2c97e;
         }
         """
 
@@ -41,15 +69,15 @@ class DisplayFieldWidget(Widget):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            with Horizontal():
-                yield Label(self.field_info.get_title(), classes='field-name')
-                if self.custom_builder is None:
-                    for index, field_loader in enumerate(self.field_loaders):
-                        yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
+            yield Label(self.field_info.get_title(), classes='field-name')
             builder = self.custom_builder or self.displayer
             value_widget = builder.build_widget(self.field_info, self.selector)
             self._value_widget = value_widget
             yield value_widget
+            if self.custom_builder is None and self.field_loaders:
+                with HorizontalGroup():
+                    for index, field_loader in enumerate(self.field_loaders):
+                        yield Button(field_loader.name(), compact=True, id=f'load-btn-{index}', classes='load-btn')
 
     def _focus_is_inside(self) -> bool:
         focused = self.screen.focused
@@ -116,8 +144,13 @@ class CancelMessage(Message):
     pass
 
 
-class FieldsInputWidget(Widget):
+class FieldsInputWidget(VerticalScroll):
     DEFAULT_CSS = """
+        FieldsInputWidget {
+            padding: 1 2;
+        }
+
+        /* --- three-state input borders (see InputBorderMixin) --- */
         FieldsInputWidget .field-border.field-untouched TextArea,
         FieldsInputWidget .field-border.field-untouched Input,
         FieldsInputWidget .field-border.field-untouched MaskedInput,
@@ -138,6 +171,15 @@ class FieldsInputWidget(Widget):
         FieldsInputWidget .field-border.field-invalid Switch,
         FieldsInputWidget .field-border.field-invalid RadioSet {
             border: tall #652c19;
+        }
+
+        /* --- action bar --- */
+        FieldsInputWidget HorizontalGroup {
+            height: auto;
+            margin-top: 1;
+        }
+        #fields_cancel_btn {
+            margin-right: 1;
         }
         """
 

@@ -30,7 +30,7 @@ class InstanceWidget(Horizontal):
 
     def compose(self) -> ComposeResult:
         yield Label(self.text)
-        yield Button('X', classes='remove_btn', compact=True)
+        yield Button('X', classes='remove_btn')
 
     @on(Button.Pressed, ".remove_btn")
     def handle_remove_btn(self, _event: Button.Pressed) -> None:
@@ -69,10 +69,36 @@ class RelationshipManyWidget(Vertical):
         RelationshipManyWidget Horizontal {
             height: auto;
         }
-        InstanceWidget {
+        /* rows sit flush like a table: the non-compact remove button defines
+           the row height, so entries need no padding or margin of their own */
+        RelationshipManyWidget InstanceWidget {
             height: auto;
         }
-        FieldsInputWidget {
+        /* compose() pads the entry text to a common width, so the remove
+           button sits right after it at one shared x; the label fills the
+           row height so its text lands on the middle row */
+        RelationshipManyWidget InstanceWidget Label {
+            height: 3;
+            content-align: left middle;
+        }
+        RelationshipManyWidget InstanceWidget Button.remove_btn {
+            /* non-compact: fills the row height; min-width/padding shrink the
+               button below the theme's min-width: 16 */
+            min-width: 3;
+            padding: 0 1;
+            margin-left: 1;
+        }
+        /* tone the list cursor down to the form's border palette instead of
+           the theme's full-width blue slab */
+        RelationshipManyWidget ListView > ListItem.-highlight {
+            background: #24344d;
+        }
+        RelationshipManyWidget ListView:focus > ListItem.-highlight {
+            background: #35476b;
+        }
+        /* scoped: a bare type selector would leak into the root form's
+           scrollable FieldsInputWidget via global DEFAULT_CSS */
+        RelationshipManyWidget FieldsInputWidget {
             height: auto;
         }
         """
@@ -90,7 +116,11 @@ class RelationshipManyWidget(Vertical):
             self.notify(self._edit_error, severity='warning')
 
     def compose(self) -> ComposeResult:
-        instance_widgets = [ListItem(InstanceWidget(index=i, text=str(instance))) for i, instance in enumerate(self.field_info.current_value)]
+        instances = list(self.field_info.current_value)
+        # pad every entry to the longest text so the remove buttons below
+        # line up at one shared x without a stretched label column
+        pad = max((len(str(instance)) for instance in instances), default=0)
+        instance_widgets = [ListItem(InstanceWidget(index=i, text=str(instance).ljust(pad))) for i, instance in enumerate(instances)]
         yield ListView(*instance_widgets)
         if self.add_instance_widget is not None:
             yield self.add_instance_widget
@@ -158,7 +188,8 @@ class RelationshipSingleWidget(Vertical):
         RelationshipSingleWidget Horizontal {
             height: auto;
         }
-        FieldsInputWidget {
+        /* scoped, see RelationshipManyWidget.DEFAULT_CSS */
+        RelationshipSingleWidget FieldsInputWidget {
             height: auto;
             border-left: solid $primary;
             padding-left: 1;

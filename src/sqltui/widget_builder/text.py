@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 class SimpleTextWidget(InputBorderMixin, Horizontal):
     DEFAULT_CSS = """
-        MultiLangTextWidget {
+        SimpleTextWidget {
             height: auto;
         }
 
@@ -31,7 +31,7 @@ class SimpleTextWidget(InputBorderMixin, Horizontal):
             height: auto;
             min-height: 3;
             max-height: 5;
-            width: 1fr;  /* Share horizontal space evenly between languages */
+            width: 1fr;
         }
         """
 

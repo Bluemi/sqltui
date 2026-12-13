@@ -38,6 +38,12 @@ class MultiLangTextWidget(InputBorderMixin, Horizontal):
             height: auto;
         }
 
+        /* Vertical defaults to height 1fr, which would add a stray blank line
+           above each language's text area */
+        MultiLangTextWidget Vertical {
+            height: auto;
+        }
+
         MultiLangTextWidget TextArea {
             height: auto;
             min-height: 3;
