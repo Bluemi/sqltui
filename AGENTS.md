@@ -15,6 +15,18 @@
 - The `sqltui` console script (`[project.scripts] sqltui = "sqltui:main"`) runs the interactive demo from `src/sqltui/demo.py`; `__init__.py` exposes `main` as a lazy wrapper around `sqltui.demo.main`. The `sqltui-menu` console script runs `sqltui.menu_demo.main`.
 - `database.db` is gitignored; it's the SQLite file used by the `menu_demo.py` main-menu demo (tables are created via `SQLModel.metadata.create_all`).
 
+## Release
+
+- Semver: breaking changes → major, features → minor, fixes → patch. The version lives only in `pyproject.toml` (no CHANGELOG file).
+- Procedure (as done for 1.0.0 and 2.0.0), with `./run.sh t` and `uvx ruff check src tests` green first:
+  1. Bump `version` in `pyproject.toml`.
+  2. `uv lock` — refreshes the `sqltui` entry in `uv.lock`.
+  3. Commit both: `prepare release X.Y.Z` (lowercase imperative, like every other commit).
+  4. Tag: `git tag vX.Y.Z` — lightweight (no `-a`), matching `v1.0.0`.
+  5. `uv build` → `dist/sqltui-X.Y.Z.tar.gz` + `dist/sqltui-X.Y.Z-py3-none-any.whl` (`dist/` self-ignores via `dist/.gitignore`; old artifacts stay).
+  6. Push: `git push origin main && git push origin vX.Y.Z` (the remote tracks both; there is no CI).
+- PyPI publishing is not automated: upload manually from `dist/` (e.g. `uv publish dist/sqltui-X.Y.Z*` or twine) with credentials.
+
 ## Architecture
 
 - `src/sqltui/` single package. Flow: `build()` → `model.get_class_fields()` introspects SQLModel fields → `tui.FieldInputApp` (Textual `App`) renders one `DisplayFieldWidget` per field → results are written back onto the instance (or a new instance is constructed).
