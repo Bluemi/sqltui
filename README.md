@@ -71,6 +71,10 @@ Nullable variants (`X | None`) are supported for all of these. Primary key and f
 key columns are skipped automatically. Fields whose type has no matching widget fall
 back to a read-only label.
 
+`datetime` values are always timezone-aware: the masked input keeps the timezone of the
+field's existing value, or falls back to your local timezone, so form results can be
+stored as-is in database columns that require timezone information.
+
 ## Validation
 
 Pydantic constraint metadata on `Field()` is enforced live in the UI:
@@ -162,6 +166,34 @@ event = build(Event, selector)
 selector, and `weekly()` generates the datetime option lists consumed by
 `SelectDateBuilder`.
 
+## Main menu
+
+`sqltui.main_menu()` wraps the forms in a navigable menu: pick a model class, run one
+of its class actions, and — if an action returns an instance (or a list of instances) —
+run one of the instance actions on that instance (or all of them). Every menu is a
+radio-button list with a Cancel option and vim-style `j`/`k` bindings:
+
+```python
+from sqlmodel import Session, create_engine
+
+from sqltui.main_menu import ModelOption, main_menu
+
+engine = create_engine('sqlite:///app.db')
+with Session(engine) as session:
+    main_menu(session, [ModelOption(Event), ModelOption(User)])
+```
+
+Actions are plain synchronous callables `(model_class_or_instance, session)`. An action
+whose first parameter is annotated `type[T]` is a *class action*, any other is an
+*instance action*. An action returns `None` (back to the model menu), an instance (its
+instance actions are presented), or a list of instances (the chosen instance action runs
+on all of them, then their instance actions are presented).
+
+`ModelOption(model_class, widget_selector=None, actions=None)` falls back to the
+default actions `save_to_db`, `create_new`, and `load_from_db` (pick a stored instance;
+it's returned as-is, nothing is edited automatically). `main_menu(session)` without
+options creates one entry per mapped SQLModel class.
+
 ## Demo
 
 The package ships an interactive demo (an `Event`/`User` model with relationships,
@@ -170,6 +202,9 @@ multi-language text, and date pickers):
 ```sh
 sqltui        # console script, or:
 ./run.sh      # same, via uv
+
+sqltui-menu   # main menu over the demo models (SQLite database.db), or:
+./run.sh rm   # same, via uv
 ```
 
 ## Requirements

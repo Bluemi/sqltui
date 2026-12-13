@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`sqltui` is a small (~1.2k LOC) Python library that builds Textual TUI forms from SQLModel models. Public API: `sqltui.build(ModelClassOrInstance, selector=None) -> T` (defined in `src/sqltui/tui.py`).
+`sqltui` is a small (~1.4k LOC) Python library that builds Textual TUI forms from SQLModel models. Public API: `sqltui.build(ModelClassOrInstance, selector=None) -> T` (defined in `src/sqltui/tui.py`) and `sqltui.main_menu.main_menu(session, model_options=None) -> None` (defined in `src/sqltui/main_menu.py`) for a menu over several models.
 
 ## Toolchain
 
@@ -10,9 +10,10 @@
 ## Running things
 
 - `./run.sh` → runs the interactive demo via `uv run sqltui` (needs a TTY; it launches a Textual app).
+- `./run.sh rm` → runs the main-menu demo via `uv run sqltui-menu` (`src/sqltui/menu_demo.py`), backed by the SQLite file `database.db`.
 - `./run.sh t` → runs pytest; the `dev` dependency group in `pyproject.toml` provides pytest, tests live in `tests/` (`test_model.py` field introspection/constraints, `test_builders.py` widget selection, `test_dates.py` `weekly()`/validators, `test_tui.py` headless end-to-end `build()` runs driven via `on_ready(pilot)`).
-- The `sqltui` console script (`[project.scripts] sqltui = "sqltui:main"`) runs the interactive demo from `src/sqltui/demo.py`; `__init__.py` exposes `main` as a lazy wrapper around `sqltui.demo.main`.
-- `database.db` is gitignored; nothing references it anymore (it was used by the removed `tests/main.py` demo).
+- The `sqltui` console script (`[project.scripts] sqltui = "sqltui:main"`) runs the interactive demo from `src/sqltui/demo.py`; `__init__.py` exposes `main` as a lazy wrapper around `sqltui.demo.main`. The `sqltui-menu` console script runs `sqltui.menu_demo.main`.
+- `database.db` is gitignored; it's the SQLite file used by the `menu_demo.py` main-menu demo (tables are created via `SQLModel.metadata.create_all`).
 
 ## Architecture
 
@@ -22,8 +23,10 @@
 - Form-wide CSS lives in `FieldsInputWidget.DEFAULT_CSS` (`widget_builder/fields.py`): outer padding, one-line gaps between `DisplayFieldWidget`s, the Cancel/Done action bar spacing, and the three-state input border colors (`field-untouched`/`field-valid`/`field-invalid`, driven by `InputBorderMixin`). `FieldsInputWidget` is a `VerticalScroll`, so the form scrolls on short terminals; per-widget `DEFAULT_CSS` blocks are global in Textual, so scope any rule that must not apply to nested sub-forms with a descendant selector (see `relationship.py`).
 - New field/widget types live in `widget_builder/<type>.py` as a `WidgetBuilder` subclass (`name`, `can_load`, `build_widget`). `can_load_type()` handles `X | Y` unions; `.for_field(name)` restricts a builder to specific fields.
 - `MultiLangStr` is a `MutableDict` subclass with a custom pydantic core schema. DB columns of this type need `Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))` — see `src/sqltui/demo.py` for the working example.
+- `main_menu.py`: `main_menu()` loops small synchronous Textual apps — model menu → class actions → instance actions. Every menu is a fresh `ChoiceApp` (one `RadioButton` per option plus a Cancel radio; `MenuRadioSet` adds vim `j`/`k` on top of `RadioSet`'s arrows/enter, bindings merge across the MRO). `ModelOption` splits `actions` into class actions (first parameter annotated `type[T]`, detected by `_is_class_action()`) and instance actions; the defaults are `save_to_db`/`create_new`/`load_from_db` (the latter returns the picked instance as-is, no auto-edit). An action returning an instance or list opens the instance-action menu again (for lists the action runs on every instance and non-`None` results are collected); `None` goes back to the model menu; cancel at the model menu quits, cancel elsewhere resets to model choice.
 
 ## Gotchas
 
 - Interactive `build()` blocks until the user presses "Done"/"Cancel". `build(headless=True)` (or `SQLTUI_HEADLESS=1`) runs it without a terminal via `run_test`, with an optional `on_ready(pilot)` coroutine to drive the UI; invalid values don't block the headless build.
 - Relationship editing (`widget_builder/relationship.py`) was recently reworked and is the least stable area; check git log before changing it.
+- `main_menu()` actions are plain sync callables (no coroutines). Datetimes rendered by the date/time widgets always come back timezone-aware (`dates._parse_datetime` keeps the field's previous tz, else falls back to local), so anything that has been through `build()` — i.e. every instance in the `main_menu` flow — commits cleanly to SQLite. Naive datetimes only arise from instances built directly in Python, bypassing the form.
