@@ -1,8 +1,21 @@
+"""Interactive main menu over SQLModel classes and their actions.
+
+:func:`main_menu` drives a loop of small Textual apps: first a model choice,
+then the class actions of the chosen model, then the instance actions of
+whatever an action returned (an instance or a list of instances). Every menu
+is a freshly created :class:`ChoiceApp`, every choice is a radio button with
+vim-style j/k bindings, and every menu offers a Cancel option.
+"""
+
 import inspect
 from collections.abc import Callable, Sequence
-from typing import get_origin
+from typing import ClassVar, get_origin
 
 from sqlmodel import Session, SQLModel, select
+from textual import on
+from textual.app import App, ComposeResult
+from textual.binding import Binding, BindingType
+from textual.widgets import RadioButton, RadioSet, Static
 
 from .tui import build
 from .widget_builder.selector import WidgetSelector
@@ -11,6 +24,7 @@ from .widget_builder.selector import WidgetSelector
 type MenuInstanceAction[T: SQLModel] = Callable[[T, Session], T | list[T] | None]
 type MenuClassAction[T: SQLModel] = Callable[[type[T], Session], T | list[T] | None]
 type MenuAction[T: SQLModel] = MenuInstanceAction[T] | MenuClassAction[T]
+
 
 def _is_class_action(action: Callable) -> bool:
     """Whether ``action`` takes a model class (rather than an instance) first.
@@ -62,22 +76,101 @@ def save_to_db[T: SQLModel](model: T, session: Session) -> T:
 
 
 def load_from_db[T: SQLModel](model_class: type[T], session: Session) -> T | None:
-    """Pick an existing instance of ``model_class`` from the database and edit it.
+    """Pick an existing instance of ``model_class`` from the database.
 
-    Returns the edited instance, or ``None`` if the user cancelled, nothing is
-    stored for the model, or no menu is running to pick from.
+    Opens a fresh choice menu listing all stored instances (via ``str()``) and
+    returns the chosen one. Returns ``None`` if the user cancelled or nothing
+    is stored for the model.
     """
     instances = list(session.exec(select(model_class)).all())
-    instance = None  # TODO: create small app to choose from instances
-    return instance
+    if not instances:
+        return None
+    options = [(str(instance), instance) for instance in instances]
+    return _run_choice_app(f'Choose a {model_class.__name__}', options)
 
 
+class MenuRadioSet(RadioSet):
+    """A :class:`RadioSet` with vim-style ``j``/``k`` bindings on top of the
+    arrow keys and ``enter``/``space`` to press the highlighted button."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('j', 'next_button', show=False),
+        Binding('k', 'previous_button', show=False),
+    ]
+
+
+class ChoiceApp(App[object]):
+    """Single-choice menu: one radio button per option plus a Cancel button.
+
+    ``options`` is a sequence of ``(label, value)`` pairs. Once the app has
+    exited, :attr:`result` holds the value of the chosen option, or ``None``
+    if the user cancelled.
+    """
+
+    DEFAULT_CSS = """
+    ChoiceApp #title {
+        text-style: bold;
+        margin-bottom: 1;
+    }
+    """
+
+    def __init__(self, title: str, options: Sequence[tuple[str, object]]):
+        super().__init__()
+        self.title = title
+        self._options = list(options)
+        self.result: object | None = None
+
+    def compose(self) -> ComposeResult:
+        yield Static(self.title, id='title')
+        with MenuRadioSet(id='choices'):
+            for index, (label, _value) in enumerate(self._options):
+                yield RadioButton(label, id=f'option_{index}')
+            yield RadioButton('Cancel', id='cancel')
+
+    def on_mount(self) -> None:
+        self.query_one(MenuRadioSet).focus()
+
+    @on(RadioSet.Changed)
+    def _handle_choice(self, event: RadioSet.Changed) -> None:
+        if event.pressed.id == 'cancel':
+            self.result = None
+        else:
+            index = int(event.pressed.id.removeprefix('option_'))
+            self.result = self._options[index][1]
+        self.exit()
+
+
+def _run_choice_app(title: str, options: Sequence[tuple[str, object]]) -> object | None:
+    """Open a fresh :class:`ChoiceApp` and return the chosen value, or ``None`` on cancel."""
+    app = ChoiceApp(title, options)
+    app.run()
+    return app.result
+
+
+def _choose_model_option(model_options: Sequence[ModelOption]) -> ModelOption | None:
+    """Let the user pick one of ``model_options``; ``None`` means cancel."""
+    options = [(option.model_class.__name__, option) for option in model_options]
+    return _run_choice_app('Choose a model', options)
+
+
+def _choose_action(title: str, actions: Sequence[Callable]) -> Callable | None:
+    """Let the user pick one of ``actions``; ``None`` means cancel (or no actions)."""
+    if not actions:
+        return None
+    return _run_choice_app(title, [(_action_name(action), action) for action in actions])
+
+
+def _normalize_result(result: SQLModel | list[SQLModel] | None) -> SQLModel | list[SQLModel] | None:
+    """Treat ``None`` and empty lists as "nothing to act on"."""
+    if result is None or (isinstance(result, list) and not result):
+        return None
+    return result
 
 
 def main_menu(session: Session, model_options: Sequence[ModelOption] | None = None) -> None:
     """Open the interactive main menu (blocks until the user quits).
 
-    If ``menu_options`` is ``None``, one option per mapped SQLModel class is
+    If ``model_options`` is ``None``, one option per mapped SQLModel class is
     created. Choosing a model class opens its class actions; an action that
     returns an instance (or a list of them) opens an instance action menu that
     runs the chosen action for that instance (or all of them); an action that
@@ -86,4 +179,48 @@ def main_menu(session: Session, model_options: Sequence[ModelOption] | None = No
     if model_options is None:
         # noinspection protected-member
         model_options = [ModelOption(mapper.class_) for mapper in SQLModel._sa_registry.mappers]
-    # TODO
+
+    # The current object to act on: no model class chosen (None), a single
+    # instance, or a list of instances of one model class.
+    target: SQLModel | list[SQLModel] | None = None
+    model_option: ModelOption | None = None
+
+    while True:
+        if target is None:
+            model_option = _choose_model_option(model_options)
+            if model_option is None:
+                # cancelled at the main menu: quit
+                return
+            action = _choose_action(f'{model_option.model_class.__name__} class actions', model_option.class_actions)
+            if action is None:
+                # cancelled: choose a model class again
+                continue
+            target = _normalize_result(action(model_option.model_class, session))
+            if target is None:
+                continue
+
+        assert model_option is not None
+        action = _choose_action(
+            f'{model_option.model_class.__name__} actions'
+            + (f' ({len(target)} instances)' if isinstance(target, list) else ''),
+            model_option.instance_actions,
+        )
+        if action is None:
+            # cancelled: choose a model class again
+            target = None
+            continue
+
+        if isinstance(target, list):
+            # run the action on every instance and collect what came back
+            results: list[SQLModel] = []
+            for instance in target:
+                result = action(instance, session)
+                if result is None:
+                    continue
+                if isinstance(result, list):
+                    results.extend(result)
+                else:
+                    results.append(result)
+            target = _normalize_result(results)
+        else:
+            target = _normalize_result(action(target, session))
