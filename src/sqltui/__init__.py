@@ -1,8 +1,9 @@
+from .main_menu import main_menu
 from .tui import build
 from .widget_builder.dates import format_datetime, weekly
 from .widget_builder.multi_lang_str import MultiLangStr
 
-__all__ = ['MultiLangStr', 'build', 'format_datetime', 'main', 'weekly']
+__all__ = ['MultiLangStr', 'build', 'format_datetime', 'main', 'main_menu', 'weekly']
 
 
 def main() -> None:

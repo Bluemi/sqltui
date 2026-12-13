@@ -27,6 +27,7 @@ __all__ = [
     'FallbackDisplayer',
     'FieldInputApp',
     'FieldsInputWidget',
+    'apply_field_values',
     'build',
     'create_display_widget',
 ]
@@ -86,6 +87,24 @@ async def _run_headless(app: FieldInputApp, on_ready: Callable[[Pilot], Awaitabl
             app.exit()
 
 
+def apply_field_values[T: SQLModel](
+        cls_or_instance: type[T] | T,
+        field_infos: dict[str, TuiFieldInfo],
+) -> T:
+    """Write the values collected in ``field_infos`` into ``cls_or_instance``.
+
+    For an existing instance the values are set in place; for a model class a
+    new instance is constructed from them. Shared by :func:`build` and the
+    embedded form screens in :mod:`sqltui.main_menu`.
+    """
+    if isinstance(cls_or_instance, SQLModel):
+        for name, field_info in field_infos.items():
+            setattr(cls_or_instance, name, field_info.current_value)
+        return cls_or_instance
+    data = {name: field_info.current_value for name, field_info in field_infos.items()}
+    return cls_or_instance(**data)
+
+
 def _run_headless_sync(app: FieldInputApp, on_ready: Callable[[Pilot], Awaitable[None]] | None) -> None:
     try:
         asyncio.get_running_loop()
@@ -137,11 +156,4 @@ def build[T: SQLModel](
     if app.cancelled:
         return None
 
-    if isinstance(cls_or_instance, SQLModel):
-        for name, field_info in field_infos.items():
-            setattr(cls_or_instance, name, field_info.current_value)
-    else:
-        data = {name: field_info.current_value for name, field_info in field_infos.items()}
-        cls_or_instance = cls_or_instance(**data)
-
-    return cls_or_instance
+    return apply_field_values(cls_or_instance, field_infos)
