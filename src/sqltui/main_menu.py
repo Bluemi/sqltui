@@ -59,7 +59,7 @@ class ModelOption[T: SQLModel]:
 
 
 def create_default_actions() -> list[MenuAction]:
-    return [save_to_db, edit, create_new, load_from_db]
+    return [save_to_db, edit, delete, create_new, load_from_db]
 
 
 def create_new[T: SQLModel](model_class: type[T], _session: Session) -> T | None:
@@ -71,6 +71,12 @@ def create_new[T: SQLModel](model_class: type[T], _session: Session) -> T | None
 def edit[T: SQLModel](model: T, _session: Session) -> T | None:
     """Interactively edit ``model`` via its form; returns it (or ``None`` on cancel)."""
     return build(model)
+
+
+def delete[T: SQLModel](model: T, session: Session) -> None:
+    """Remove ``model`` from the database; returns ``None`` (back to the model menu)."""
+    session.delete(model)
+    session.commit()
 
 
 def save_to_db[T: SQLModel](model: T, session: Session) -> T:

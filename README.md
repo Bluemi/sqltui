@@ -190,10 +190,10 @@ instance actions are presented), or a list of instances (the chosen instance act
 on all of them, then their instance actions are presented).
 
 `ModelOption(model_class, widget_selector=None, actions=None)` falls back to the
-default actions `save_to_db`, `edit` (opens the instance's form), `create_new`, and
-`load_from_db` (pick a stored instance; it's returned as-is, nothing is edited
-automatically). `main_menu(session)` without options creates one entry per mapped
-SQLModel class.
+default actions `save_to_db`, `edit` (opens the instance's form), `delete` (removes it
+from the database), `create_new`, and `load_from_db` (pick a stored instance; it's
+returned as-is, nothing is edited automatically). `main_menu(session)` without options
+creates one entry per mapped SQLModel class.
 
 ## Demo
 
