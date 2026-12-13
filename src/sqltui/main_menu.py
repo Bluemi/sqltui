@@ -30,7 +30,7 @@ def _action_name(action: Callable) -> str:
     return getattr(action, '__name__', str(action)).replace('_', ' ')
 
 
-class MenuClass[T: SQLModel]:
+class ModelOption[T: SQLModel]:
     def __init__(
             self,
             model_class: type[T],
@@ -74,7 +74,7 @@ def load_from_db[T: SQLModel](model_class: type[T], session: Session) -> T | Non
 
 
 
-def main_menu(session: Session, menu_classes: Sequence[MenuClass] | None = None) -> None:
+def main_menu(session: Session, model_options: Sequence[ModelOption] | None = None) -> None:
     """Open the interactive main menu (blocks until the user quits).
 
     If ``menu_options`` is ``None``, one option per mapped SQLModel class is
@@ -83,7 +83,7 @@ def main_menu(session: Session, menu_classes: Sequence[MenuClass] | None = None)
     runs the chosen action for that instance (or all of them); an action that
     returns nothing goes back to the main menu.
     """
-    if menu_classes is None:
+    if model_options is None:
         # noinspection protected-member
-        menu_classes = [MenuClass(mapper.class_) for mapper in SQLModel._sa_registry.mappers]
+        model_options = [ModelOption(mapper.class_) for mapper in SQLModel._sa_registry.mappers]
     # TODO

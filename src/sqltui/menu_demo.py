@@ -7,7 +7,7 @@ Run it with ``./run.sh rm``: it opens the main menu over the demo models
 from sqlmodel import Session, SQLModel, create_engine
 
 from .demo import Event, User
-from .main_menu import MenuClass, main_menu
+from .main_menu import ModelOption, main_menu
 
 
 def main() -> None:
@@ -15,4 +15,4 @@ def main() -> None:
     engine = create_engine('sqlite:///database.db')
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
-        main_menu(session, [MenuClass(Event), MenuClass(User)])
+        main_menu(session, [ModelOption(Event), ModelOption(User)])
