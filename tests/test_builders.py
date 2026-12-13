@@ -5,27 +5,27 @@ from datetime import date, datetime, time
 from textual.widgets import Label
 
 from sqltui.model import FieldConstraints, RelationshipType, TuiFieldInfo
-from sqltui.widget_builder.base_widget_builder import CustomWidgetBuilder
-from sqltui.widget_builder.booleans import SimpleBoolBuilder
+from sqltui.widget_builder.base_widget_builder import CustomWidget
+from sqltui.widget_builder.booleans import BoolInput
 from sqltui.widget_builder.dates import (
-    SelectDateBuilder,
-    SimpleDateBuilder,
-    SimpleDateTimeBuilder,
-    SimpleTimeBuilder,
+    DateSelect,
+    DateInput,
+    DateTimeInput,
+    TimeInput,
 )
 from sqltui.widget_builder.fields import (
     DisplayFieldWidget,
     FallbackDisplayer,
     create_display_widget,
 )
-from sqltui.widget_builder.multi_lang_str import MultiLangStr, MultiLangTextBuilder
-from sqltui.widget_builder.numbers import SimpleNumberBuilder
+from sqltui.widget_builder.multi_lang_str import MultiLangStr, MultiLangText
+from sqltui.widget_builder.numbers import NumberInput
 from sqltui.widget_builder.relationship import (
-    RelationshipManyBuilder,
-    RelationshipSingleBuilder,
+    RelationshipMany,
+    RelationshipSingle,
 )
 from sqltui.widget_builder.selector import WidgetSelector
-from sqltui.widget_builder.text import LoadTextFromFileBuilder, SimpleTextBuilder
+from sqltui.widget_builder.text import LoadTextFromFile, TextInput
 
 
 def make_field_info(
@@ -51,77 +51,77 @@ def make_field_info(
 # ------------------------------------------------------------ can_load per type
 
 def test_text_builder():
-    b = SimpleTextBuilder()
+    b = TextInput()
     assert b.can_load(make_field_info(str))
     assert b.can_load(make_field_info(str | None))
     assert not b.can_load(make_field_info(int))
 
 
 def test_number_builder():
-    b = SimpleNumberBuilder()
+    b = NumberInput()
     assert b.can_load(make_field_info(int))
     assert b.can_load(make_field_info(float))
     assert b.can_load(make_field_info(int | None))
     assert not b.can_load(make_field_info(str))
     # the int variant only accepts integer types
-    int_builder = SimpleNumberBuilder(number_type='int')
+    int_builder = NumberInput(number_type='int')
     assert int_builder.can_load(make_field_info(int))
     assert not int_builder.can_load(make_field_info(float))
 
 
 def test_bool_builder():
-    b = SimpleBoolBuilder()
+    b = BoolInput()
     assert b.can_load(make_field_info(bool))
     assert not b.can_load(make_field_info(int))
 
 
 def test_date_builders():
-    assert SimpleDateBuilder().can_load(make_field_info(date))
-    assert not SimpleDateBuilder().can_load(make_field_info(datetime))
-    assert SimpleDateTimeBuilder().can_load(make_field_info(datetime))
-    assert not SimpleDateTimeBuilder().can_load(make_field_info(date))
-    assert SimpleTimeBuilder().can_load(make_field_info(time))
-    assert not SimpleTimeBuilder().can_load(make_field_info(datetime))
+    assert DateInput().can_load(make_field_info(date))
+    assert not DateInput().can_load(make_field_info(datetime))
+    assert DateTimeInput().can_load(make_field_info(datetime))
+    assert not DateTimeInput().can_load(make_field_info(date))
+    assert TimeInput().can_load(make_field_info(time))
+    assert not TimeInput().can_load(make_field_info(datetime))
 
 
 def test_multilang_builder():
-    assert MultiLangTextBuilder().can_load(make_field_info(MultiLangStr))
-    assert not MultiLangTextBuilder().can_load(make_field_info(str))
+    assert MultiLangText().can_load(make_field_info(MultiLangStr))
+    assert not MultiLangText().can_load(make_field_info(str))
 
 
 def test_multilang_builder_languages():
     # defaults to the module's DEFAULT_LANGUAGES
-    assert MultiLangTextBuilder().languages == ('en', 'de-informal')
-    b = MultiLangTextBuilder(languages=['fr', 'es'])
+    assert MultiLangText().languages == ('en', 'de-informal')
+    b = MultiLangText(languages=['fr', 'es'])
     assert b.languages == ('fr', 'es')
     assert b.can_load(make_field_info(MultiLangStr))
 
 
 def test_select_date_builder():
-    assert SelectDateBuilder(list).can_load(make_field_info(datetime))
-    assert not SelectDateBuilder(list).can_load(make_field_info(date))
+    assert DateSelect(list).can_load(make_field_info(datetime))
+    assert not DateSelect(list).can_load(make_field_info(date))
 
 
 def test_load_text_from_file_builder():
-    assert LoadTextFromFileBuilder().can_load(make_field_info(str))
-    assert not LoadTextFromFileBuilder().can_load(make_field_info(int))
+    assert LoadTextFromFile().can_load(make_field_info(str))
+    assert not LoadTextFromFile().can_load(make_field_info(int))
 
 
 def test_relationship_builders():
     many = make_field_info(object, relationship_type=RelationshipType.MANY)
     single = make_field_info(object, relationship_type=RelationshipType.SINGLE)
     plain = make_field_info(str)
-    assert RelationshipManyBuilder().can_load(many)
-    assert not RelationshipManyBuilder().can_load(single)
-    assert RelationshipSingleBuilder().can_load(single)
-    assert not RelationshipSingleBuilder().can_load(many)
-    assert not RelationshipSingleBuilder().can_load(plain)
+    assert RelationshipMany().can_load(many)
+    assert not RelationshipMany().can_load(single)
+    assert RelationshipSingle().can_load(single)
+    assert not RelationshipSingle().can_load(many)
+    assert not RelationshipSingle().can_load(plain)
 
 
 # ------------------------------------------------------------- can_load_type
 
 def test_can_load_type_nonstrict():
-    b = SimpleTextBuilder()
+    b = TextInput()
     # a union including None still matches on its non-None members
     assert b.can_load_type(make_field_info(str | None), {str})
     # non-strict: an overlap is enough
@@ -129,7 +129,7 @@ def test_can_load_type_nonstrict():
 
 
 def test_can_load_type_strict():
-    b = SimpleTextBuilder()
+    b = TextInput()
     assert b.can_load_type(make_field_info(str), {str}, strict=True)
     assert not b.can_load_type(make_field_info(str), {str, int}, strict=True)
 
@@ -137,12 +137,12 @@ def test_can_load_type_strict():
 # ---------------------------------------------------------------- for_field
 
 def test_for_field_restricts_to_named_fields():
-    b = SimpleTextBuilder().for_field('title')
+    b = TextInput().for_field('title')
     assert b.can_load(make_field_info(str, name='title'))
     assert not b.can_load(make_field_info(str, name='other', full_name='outer.other'))
     # a set of names works too; matching is on full_name, so nested fields
     # need their prefixed name
-    b2 = SimpleTextBuilder().for_field({'a', 'b'})
+    b2 = TextInput().for_field({'a', 'b'})
     assert b2.can_load(make_field_info(str, name='b', full_name='b'))
     assert not b2.can_load(make_field_info(str, name='b', full_name='outer.b'))
     assert not b2.can_load(make_field_info(str, name='c', full_name='c'))
@@ -150,12 +150,12 @@ def test_for_field_restricts_to_named_fields():
 
 # ---------------------------------------------------- custom builders / selector
 
-def _dummy(name: str) -> CustomWidgetBuilder:
-    return CustomWidgetBuilder(name, lambda f: False, lambda f: Label(name))
+def _dummy(name: str) -> CustomWidget:
+    return CustomWidget(name, lambda f: False, lambda f: Label(name))
 
 
 def test_custom_widget_builder():
-    b = CustomWidgetBuilder('Cust', lambda f: f.field_type is int, lambda f: Label('x'))
+    b = CustomWidget('Cust', lambda f: f.field_type is int, lambda f: Label('x'))
     assert b.name() == 'Cust'
     assert b.can_load(make_field_info(int))
     assert not b.can_load(make_field_info(str))
@@ -184,7 +184,7 @@ def test_default_selector_is_fresh_each_call():
 
 def test_default_selector_passes_languages_to_multilang_builder():
     s = WidgetSelector.default(languages=['fr', 'es'])
-    b = next(d for d in s.displayer if isinstance(d, MultiLangTextBuilder))
+    b = next(d for d in s.displayer if isinstance(d, MultiLangText))
     assert b.languages == ('fr', 'es')
 
 
@@ -194,7 +194,7 @@ def test_create_display_widget_picks_first_matching_displayer():
     info = make_field_info(str)
     widget = create_display_widget(info, WidgetSelector.default())
     assert isinstance(widget, DisplayFieldWidget)
-    assert isinstance(widget.displayer, SimpleTextBuilder)
+    assert isinstance(widget.displayer, TextInput)
 
 
 def test_create_display_widget_falls_back():

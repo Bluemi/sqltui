@@ -208,7 +208,7 @@ class SelectDateWidget(InputBorderMixin, Horizontal):
         self._refresh_border()
 
 
-class SelectDateBuilder(WidgetBuilder):
+class DateSelect(WidgetBuilder):
     def __init__(self, options: Callable[[], list[datetime]]):
         super().__init__()
         self.options = options
@@ -266,7 +266,7 @@ class SimpleDateTimeWidget(InputBorderMixin, Horizontal):
         self._refresh_border()
 
 
-class SimpleDateTimeBuilder(WidgetBuilder):
+class DateTimeInput(WidgetBuilder):
     def name(self) -> str:
         return 'DateTime'
 
@@ -318,7 +318,7 @@ class SimpleDateWidget(InputBorderMixin, Horizontal):
         self._refresh_border()
 
 
-class SimpleDateBuilder(WidgetBuilder):
+class DateInput(WidgetBuilder):
     def name(self) -> str:
         return 'Date'
 
@@ -371,7 +371,7 @@ class SimpleTimeWidget(InputBorderMixin, Horizontal):
         self._refresh_border()
 
 
-class SimpleTimeBuilder(WidgetBuilder):
+class TimeInput(WidgetBuilder):
     def name(self) -> str:
         return 'Time'
 

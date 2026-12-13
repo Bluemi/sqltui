@@ -33,7 +33,7 @@ class SimpleBoolWidget(InputBorderMixin, Horizontal):
         self.post_message(FieldLoadDone(self.field_info))
 
 
-class SimpleBoolBuilder(WidgetBuilder):
+class BoolInput(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 

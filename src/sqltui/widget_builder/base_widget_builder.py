@@ -136,14 +136,14 @@ class WidgetBuilder(ABC):
     def for_field(self, field_name: str | Container[str]) -> WidgetBuilder:
         if isinstance(field_name, str):
             field_name = {field_name}
-        return _ConjoinedWidgetBuilder(self, lambda f: f.full_name in field_name)
+        return _FieldScoped(self, lambda f: f.full_name in field_name)
 
     @abstractmethod
     def build_widget(self, field_info: TuiFieldInfo, selector: WidgetSelector) -> Widget:
         ...
 
 
-class _ConjoinedWidgetBuilder(WidgetBuilder):
+class _FieldScoped(WidgetBuilder):
     def __init__(self, wrapped: WidgetBuilder, can_load: Callable[[TuiFieldInfo], bool]):
         self.wrapped = wrapped
         self._can_load = can_load
@@ -158,7 +158,7 @@ class _ConjoinedWidgetBuilder(WidgetBuilder):
         return self.wrapped.build_widget(field_info, selector)
 
 
-class CustomWidgetBuilder(WidgetBuilder):
+class CustomWidget(WidgetBuilder):
     def __init__(
             self,
             name: str,

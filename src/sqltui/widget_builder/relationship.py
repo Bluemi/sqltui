@@ -187,7 +187,7 @@ class RelationshipManyWidget(Vertical):
         self.refresh(recompose=True)
 
 
-class RelationshipManyBuilder(WidgetBuilder):
+class RelationshipMany(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 
@@ -266,7 +266,7 @@ class RelationshipSingleWidget(Vertical):
         self.refresh(recompose=True)
 
 
-class RelationshipSingleBuilder(WidgetBuilder):
+class RelationshipSingle(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 

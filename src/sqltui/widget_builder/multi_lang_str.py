@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from sqltui.widget_builder.selector import WidgetSelector
 
 # languages seeded into an empty MultiLangStr field and rendered as text areas;
-# pass ``languages`` to MultiLangTextBuilder/MultiLangTextWidget to override
+# pass ``languages`` to MultiLangText/MultiLangTextWidget to override
 DEFAULT_LANGUAGES: tuple[str, ...] = ('en', 'de-informal')
 
 
@@ -96,7 +96,7 @@ class MultiLangTextWidget(InputBorderMixin, Horizontal):
         self.post_message(FieldValueChanged(self.field_info))
 
 
-class MultiLangTextBuilder(WidgetBuilder):
+class MultiLangText(WidgetBuilder):
     def __init__(self, languages: Sequence[str] | None = None):
         super().__init__()
         self.languages = tuple(languages) if languages is not None else DEFAULT_LANGUAGES

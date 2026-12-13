@@ -1,19 +1,19 @@
 from collections.abc import Sequence
 
 from sqltui.widget_builder.base_widget_builder import WidgetBuilder
-from sqltui.widget_builder.booleans import SimpleBoolBuilder
+from sqltui.widget_builder.booleans import BoolInput
 from sqltui.widget_builder.dates import (
-    SimpleDateBuilder,
-    SimpleDateTimeBuilder,
-    SimpleTimeBuilder,
+    DateInput,
+    DateTimeInput,
+    TimeInput,
 )
-from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
-from sqltui.widget_builder.numbers import SimpleNumberBuilder
+from sqltui.widget_builder.multi_lang_str import MultiLangText
+from sqltui.widget_builder.numbers import NumberInput
 from sqltui.widget_builder.relationship import (
-    RelationshipManyBuilder,
-    RelationshipSingleBuilder,
+    RelationshipMany,
+    RelationshipSingle,
 )
-from sqltui.widget_builder.text import SimpleTextBuilder
+from sqltui.widget_builder.text import TextInput
 
 
 class WidgetSelector:
@@ -47,9 +47,9 @@ class WidgetSelector:
     def default(languages: Sequence[str] | None = None):
         return WidgetSelector(
             [
-                SimpleTextBuilder(), MultiLangTextBuilder(languages), SimpleDateTimeBuilder(), SimpleDateBuilder(),
-                SimpleTimeBuilder(), SimpleNumberBuilder(), SimpleBoolBuilder(), RelationshipManyBuilder(),
-                RelationshipSingleBuilder()
+                TextInput(), MultiLangText(languages), DateTimeInput(), DateInput(),
+                TimeInput(), NumberInput(), BoolInput(), RelationshipMany(),
+                RelationshipSingle()
             ],
             []
         )

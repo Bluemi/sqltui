@@ -10,7 +10,7 @@ from textual.widgets import Button, Input, Switch, TextArea
 import sqltui.tui
 from sqltui import MultiLangStr, build
 from sqltui.widget_builder.fields import FieldsInputWidget
-from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
+from sqltui.widget_builder.multi_lang_str import MultiLangText
 from sqltui.widget_builder.relationship import RelationshipManyWidget
 from sqltui.widget_builder.selector import WidgetSelector
 
@@ -116,7 +116,7 @@ def test_multilang_seeds_default_languages():
 
 def test_multilang_configurable_languages():
     selector = WidgetSelector.default().with_displayer(
-        MultiLangTextBuilder(languages=['fr', 'es']).for_field('desc'),
+        MultiLangText(languages=['fr', 'es']).for_field('desc'),
         append=False,
     )
 

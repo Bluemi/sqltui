@@ -98,7 +98,7 @@ class SimpleNumberWidget(InputBorderMixin, Horizontal):
         self._refresh_border()
 
 
-class SimpleNumberBuilder(WidgetBuilder):
+class NumberInput(WidgetBuilder):
     def __init__(self, number_type: Literal["number", "int"] = "number"):
         self.number_type: Literal["number", "int"] = number_type
 

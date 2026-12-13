@@ -10,7 +10,7 @@ from sqlalchemy import JSON, Column
 from sqlmodel import Field, Relationship, SQLModel
 
 from .tui import build
-from .widget_builder.dates import SelectDateBuilder, format_datetime, weekly
+from .widget_builder.dates import DateSelect, format_datetime, weekly
 from .widget_builder.multi_lang_str import MultiLangStr
 from .widget_builder.selector import WidgetSelector
 
@@ -49,7 +49,7 @@ class User(SQLModel, table=True):
 def main() -> None:
     """Build and print a sample ``Event`` through the interactive form."""
     selector = WidgetSelector.default().with_loader(
-        SelectDateBuilder(weekly(('mon', '9:30'))).for_field(['start_date'])
+        DateSelect(weekly(('mon', '9:30'))).for_field(['start_date'])
     )
     event = build(Event, selector)
     if event:

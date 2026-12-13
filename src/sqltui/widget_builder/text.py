@@ -64,7 +64,7 @@ class SimpleTextWidget(InputBorderMixin, Horizontal):
         self.post_message(FieldValueChanged(self.field_info))
 
 
-class SimpleTextBuilder(WidgetBuilder):
+class TextInput(WidgetBuilder):
     def name(self) -> str:
         return 'Edit'
 
@@ -141,7 +141,7 @@ class LoadTextFromFileWidget(Horizontal):
         self.post_message(FieldLoadDone(self.field_info))
 
 
-class LoadTextFromFileBuilder(WidgetBuilder):
+class LoadTextFromFile(WidgetBuilder):
     def name(self) -> str:
         return 'Load File'
 

@@ -129,13 +129,13 @@ product = build(Product, selector)
 ```
 
 To configure languages for a single field only, register a customized
-`MultiLangTextBuilder` instead (see the next section):
+`MultiLangText` instead (see the next section):
 
 ```python
-from sqltui.widget_builder.multi_lang_str import MultiLangTextBuilder
+from sqltui.widget_builder.multi_lang_str import MultiLangText
 
 selector = WidgetSelector.default().with_displayer(
-    MultiLangTextBuilder(languages=['en', 'de-informal', 'fr']).for_field('desc'),
+    MultiLangText(languages=['en', 'de-informal', 'fr']).for_field('desc'),
     append=False,
 )
 ```
@@ -152,19 +152,19 @@ take priority), and restrict a builder to specific fields with `.for_field(...)`
 
 ```python
 from sqltui import build, weekly
-from sqltui.widget_builder.dates import SelectDateBuilder
+from sqltui.widget_builder.dates import DateSelect
 from sqltui.widget_builder.selector import WidgetSelector
 
 selector = WidgetSelector.default().with_loader(
     # offer weekly 9:30 (Mon) slots within ±5 weeks for start_date
-    SelectDateBuilder(weekly(('mon', '9:30'))).for_field(['start_date'])
+    DateSelect(weekly(('mon', '9:30'))).for_field(['start_date'])
 )
 event = build(Event, selector)
 ```
 
-`CustomWidgetBuilder(name, matcher, build_func)` plugs arbitrary widgets into the
+`CustomWidget(name, matcher, build_func)` plugs arbitrary widgets into the
 selector, and `weekly()` generates the datetime option lists consumed by
-`SelectDateBuilder`.
+`DateSelect`.
 
 ## Main menu
 
