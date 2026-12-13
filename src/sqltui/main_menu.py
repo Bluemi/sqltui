@@ -59,13 +59,18 @@ class ModelOption[T: SQLModel]:
 
 
 def create_default_actions() -> list[MenuAction]:
-    return [save_to_db, create_new, load_from_db]
+    return [save_to_db, edit, create_new, load_from_db]
 
 
 def create_new[T: SQLModel](model_class: type[T], _session: Session) -> T | None:
     """Interactively create a new instance of ``model_class``.
     """
     return build(model_class)
+
+
+def edit[T: SQLModel](model: T, _session: Session) -> T | None:
+    """Interactively edit ``model`` via its form; returns it (or ``None`` on cancel)."""
+    return build(model)
 
 
 def save_to_db[T: SQLModel](model: T, session: Session) -> T:
