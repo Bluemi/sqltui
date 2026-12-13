@@ -2,17 +2,19 @@
 
 from datetime import date, datetime, time
 
+from sqlmodel import SQLModel
 from textual.widgets import Label
 
 from sqltui.model import FieldConstraints, RelationshipType, TuiFieldInfo
 from sqltui.widget_builder.base_widget_builder import CustomWidget
 from sqltui.widget_builder.booleans import BoolInput
 from sqltui.widget_builder.dates import (
-    DateSelect,
     DateInput,
+    DateSelect,
     DateTimeInput,
     TimeInput,
 )
+from sqltui.widget_builder.db import PickFromDb
 from sqltui.widget_builder.fields import (
     DisplayFieldWidget,
     FallbackDisplayer,
@@ -116,6 +118,27 @@ def test_relationship_builders():
     assert RelationshipSingle().can_load(single)
     assert not RelationshipSingle().can_load(many)
     assert not RelationshipSingle().can_load(plain)
+
+
+class _DbTarget(SQLModel):
+    """Non-table model standing in for a related class in can_load tests."""
+
+
+class _OtherDbTarget(SQLModel):
+    """A second non-table model, to assert pickers don't match other models."""
+
+
+def test_pick_from_db_builder():
+    # the session is only used by build_widget; can_load inspects the field alone
+    b = PickFromDb(None, _DbTarget)
+    single = make_field_info(_DbTarget, relationship_type=RelationshipType.SINGLE)
+    assert b.can_load(single)
+    # X | None unions match too
+    assert b.can_load(make_field_info(_DbTarget | None, relationship_type=RelationshipType.SINGLE))
+    # MANY relationships don't take a single instance, and other models don't match
+    assert not b.can_load(make_field_info(list, relationship_type=RelationshipType.MANY))
+    assert not b.can_load(make_field_info(str))
+    assert not PickFromDb(None, _OtherDbTarget).can_load(single)
 
 
 # ------------------------------------------------------------- can_load_type

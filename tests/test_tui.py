@@ -3,12 +3,13 @@
 import asyncio
 
 import pytest
-from sqlalchemy import JSON, Column
-from sqlmodel import Field, Relationship, SQLModel
-from textual.widgets import Button, Input, Switch, TextArea
+from sqlalchemy import JSON, Column, create_engine
+from sqlmodel import Field, Relationship, Session, SQLModel
+from textual.widgets import Button, Input, ListItem, Switch, TextArea
 
 import sqltui.tui
 from sqltui import MultiLangStr, build
+from sqltui.widget_builder.db import PickFromDb, PickFromDbWidget
 from sqltui.widget_builder.fields import FieldsInputWidget
 from sqltui.widget_builder.multi_lang_str import MultiLangText
 from sqltui.widget_builder.relationship import RelationshipManyWidget
@@ -188,6 +189,65 @@ def test_many_relationship_focus_moves():
 
     result = build(RelBox, headless=True, on_ready=on_ready)
     assert len(result.notes) == 1
+
+
+# --------------------------------------------------------------- pick from db
+
+def _db_session() -> Session:
+    engine = create_engine('sqlite://')
+    SQLModel.metadata.create_all(engine)
+    return Session(engine)
+
+
+async def _open_db_picker(pilot):
+    # the loader button sits below the box field's sub-form, which is taller
+    # than the headless screen: scroll it into view before clicking
+    load_btn = pilot.app.query_one('.load-btn', Button)
+    load_btn.scroll_visible(animate=False)
+    await pilot.pause()
+    await pilot.click(load_btn)
+    await pilot.pause()
+
+
+def test_pick_from_db_selects_instance():
+    with _db_session() as session:
+        box = RelBox(title='stored box')
+        session.add(box)
+        session.commit()
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelBox))
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            # the picker replaced the sub-form and lists the stored instance;
+            # the list is focused, so enter selects the highlighted entry
+            picker = pilot.app.query_one(PickFromDbWidget)
+            assert len(picker.query(ListItem)) == 1
+            await pilot.press('enter')
+
+        result = build(RelNote, selector, headless=True, on_ready=on_ready)
+        assert result is not None
+        assert result.box is box
+
+
+def test_pick_from_db_empty_table_warns_and_closes():
+    with _db_session() as session:
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelBox))
+        note = RelNote(label='keep me')
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            # an empty table notifies a warning and closes the picker right
+            # away, leaving the field's value unchanged (run_test suppresses
+            # the toast display, but notifications are still recorded)
+            warnings = [n for n in pilot.app._notifications if n.severity == 'warning']
+            assert any('RelBox' in n.message for n in warnings)
+            assert len(pilot.app.query(PickFromDbWidget)) == 0
+
+        result = build(note, selector, headless=True, on_ready=on_ready)
+        assert result is note
+        assert note.box is None
 
 
 # ------------------------------------------------------------------- headless
