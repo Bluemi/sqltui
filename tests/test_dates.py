@@ -1,6 +1,6 @@
 """Tests for :mod:`sqltui.widget_builder.dates`: validators, formatting, ``weekly``."""
 
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 
 import pytest
 
@@ -9,6 +9,8 @@ from sqltui.widget_builder.dates import (
     DateTimeValidator,
     DateValidator,
     TimeValidator,
+    _local_tzinfo,
+    _parse_datetime,
     format_datetime,
     weekly,
 )
@@ -17,6 +19,22 @@ from sqltui.widget_builder.dates import (
 
 def test_format_datetime():
     assert format_datetime(datetime(2026, 12, 12, 9, 30)) == '12.12.2026 09:30'
+
+
+# ------------------------------------------------------------ _parse_datetime
+
+def test_parse_datetime_keeps_previous_timezone():
+    aware = datetime(2026, 12, 12, 9, 30, tzinfo=UTC)
+    assert _parse_datetime('12.12.2026 09:30', aware) == aware
+
+
+def test_parse_datetime_falls_back_to_local_tz():
+    # no previous value, or a naive one: the result is aware in the local
+    # timezone so it can be committed to columns that require timezone info
+    local = _local_tzinfo()
+    expected = datetime(2026, 12, 12, 9, 30, tzinfo=local)
+    assert _parse_datetime('12.12.2026 09:30', None) == expected
+    assert _parse_datetime('12.12.2026 09:30', datetime(2026, 12, 12, 9, 30)) == expected
 
 
 # ----------------------------------------------------------------- validators

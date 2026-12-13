@@ -1,6 +1,6 @@
 import calendar
 from collections.abc import Callable
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, tzinfo
 from typing import TYPE_CHECKING, ClassVar
 
 from textual import on
@@ -31,6 +31,25 @@ TIME_TEMPLATE = '09:09'
 
 def format_datetime(dt: datetime) -> str:
     return dt.strftime(DATETIME_FORMAT)
+
+
+def _local_tzinfo() -> tzinfo:
+    """The system's local timezone, as a ``tzinfo``."""
+    return datetime.now().astimezone().tzinfo
+
+
+def _parse_datetime(value: str, previous: datetime | None) -> datetime:
+    """Parse ``value`` in :data:`DATETIME_FORMAT`, always returning an aware datetime.
+
+    The format carries no timezone information, so plain parsing would produce
+    a naive datetime; database columns that require aware datetimes (e.g.
+    SQLModel's ``UTCDateTime``) reject those. An aware ``previous`` value keeps
+    its timezone; otherwise the local timezone is used as the default.
+    """
+    parsed = datetime.strptime(value.strip(), DATETIME_FORMAT)
+    if isinstance(previous, datetime) and previous.tzinfo is not None:
+        return parsed.replace(tzinfo=previous.tzinfo)
+    return parsed.replace(tzinfo=_local_tzinfo())
 
 CUSTOM_OPTION = "__custom__"
 
@@ -182,8 +201,8 @@ class SelectDateWidget(InputBorderMixin, Horizontal):
         result = event.validation_result
         self._input_invalid = bool(result and not result.is_valid)
         if result and result.is_valid:
-            self.field_info.current_value = datetime.strptime(
-                event.value.strip(), DATETIME_FORMAT
+            self.field_info.current_value = _parse_datetime(
+                event.value, self.field_info.current_value
             )
             self.post_message(FieldLoadDone(self.field_info))
         self._refresh_border()
@@ -240,7 +259,9 @@ class SimpleDateTimeWidget(InputBorderMixin, Horizontal):
         result = event.validation_result
         self._input_invalid = bool(result and not result.is_valid)
         if result and result.is_valid:
-            self.field_info.current_value = datetime.strptime(event.value, DATETIME_FORMAT)
+            self.field_info.current_value = _parse_datetime(
+                event.value, self.field_info.current_value
+            )
             self.post_message(FieldValueChanged(self.field_info))
         self._refresh_border()
 
