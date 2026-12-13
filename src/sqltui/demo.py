@@ -6,11 +6,12 @@ form for a sample :class:`Event` model and prints the edited instance.
 
 from datetime import date, datetime, time
 
-from sqlalchemy import JSON, Column
-from sqlmodel import Field, Relationship, SQLModel
+from sqlalchemy import JSON, Column, create_engine
+from sqlmodel import Field, Relationship, Session, SQLModel
 
 from .tui import build
 from .widget_builder.dates import DateSelect, format_datetime, weekly
+from .widget_builder.db import PickFromDb
 from .widget_builder.multi_lang_str import MultiLangStr
 from .widget_builder.selector import WidgetSelector
 
@@ -48,9 +49,13 @@ class User(SQLModel, table=True):
 
 def main() -> None:
     """Build and print a sample ``Event`` through the interactive form."""
-    selector = WidgetSelector.default().with_loader(
-        DateSelect(weekly(('mon', '9:30'))).for_field(['start_date'])
-    )
-    event = build(Event, selector)
-    if event:
-        print(event, event.visitors)
+    engine = create_engine('sqlite:///database.db')
+    with Session(engine) as session:
+        selector = WidgetSelector.default().with_loader(
+            DateSelect(weekly(('mon', '9:30'))).for_field(['start_date'])
+        ).with_loader(
+            PickFromDb(session, User)
+        )
+        event = build(Event, selector)
+        if event:
+            print(event, event.visitors)
