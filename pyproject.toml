@@ -1,12 +1,14 @@
 [project]
 name = "sqltui"
-version = "0.1.0"
+version = "1.0.0"
 description = "Create terminal form interfaces (TUIs) from SQLModel models"
 readme = "README.md"
 authors = [
     { name = "Bluemi", email = "bruno.schilling@protonmail.ch" }
 ]
 requires-python = ">=3.14"
+keywords = ["tui", "sqlmodel", "textual", "form", "cli"]
+urls = { Homepage = "https://github.com/Bluemi/sqltui", Repository = "https://github.com/Bluemi/sqltui", Issues = "https://github.com/Bluemi/sqltui/issues" }
 dependencies = [
     "pydantic>=2.14.4",
     "pydantic-core>=2.50.5",
