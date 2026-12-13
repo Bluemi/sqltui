@@ -1,6 +1,6 @@
 [project]
 name = "sqltui"
-version = "1.0.0"
+version = "2.0.0"
 description = "Create terminal form interfaces (TUIs) from SQLModel models"
 readme = "README.md"
 authors = [
