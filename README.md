@@ -99,8 +99,8 @@ form for the related instance.
   shown read-only with a warning notification instead of crashing.
 - Related classes should implement `__str__()`; it's used to display instances in lists.
 
-Instead of building a new related instance, a single relationship can also pick an
-existing instance stored in the database:
+Instead of building a new related instance, a relationship can also pick existing
+instances stored in the database:
 
 ```python
 from sqltui.widget_builder.db import PickFromDb
@@ -108,10 +108,13 @@ from sqltui.widget_builder.db import PickFromDb
 selector = WidgetSelector.default().with_loader(PickFromDb(session, User))
 ```
 
-This adds a **Pick User** button below the field. The picker lists every stored
-instance of that model; choosing one assigns it to the field. It only matches single
-relationship fields of exactly that model (narrow it further with `.for_field(...)`);
-on an empty table it notifies a warning and closes without changing the value.
+This adds a **Pick User** button below the field. For a single relationship, the picker
+lists every stored instance of that model; choosing one assigns it to the field. List
+relationships get a multi-select picker instead: instances the field already holds show
+up pre-checked and locked, and **Add** appends the newly picked ones to the list. The
+picker only matches relationship fields of exactly that model (narrow it further with
+`.for_field(...)`); on an empty table it notifies a warning and closes without changing
+the value.
 
 ## Multi-language text
 

@@ -135,8 +135,10 @@ def test_pick_from_db_builder():
     assert b.can_load(single)
     # X | None unions match too
     assert b.can_load(make_field_info(_DbTarget | None, relationship_type=RelationshipType.SINGLE))
-    # MANY relationships don't take a single instance, and other models don't match
-    assert not b.can_load(make_field_info(list, relationship_type=RelationshipType.MANY))
+    # MANY relationships match as well (field_type is the related class);
+    # the picker multi-selects and appends for those
+    assert b.can_load(make_field_info(_DbTarget, relationship_type=RelationshipType.MANY))
+    # other models and plain fields don't match
     assert not b.can_load(make_field_info(str))
     assert not PickFromDb(None, _OtherDbTarget).can_load(single)
 

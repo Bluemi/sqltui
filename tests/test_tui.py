@@ -5,11 +5,16 @@ import asyncio
 import pytest
 from sqlalchemy import JSON, Column, create_engine
 from sqlmodel import Field, Relationship, Session, SQLModel
-from textual.widgets import Button, Input, ListItem, Switch, TextArea
+from textual.widgets import Button, Input, ListItem, SelectionList, Switch, TextArea
 
 import sqltui.tui
 from sqltui import MultiLangStr, build
-from sqltui.widget_builder.db import PickFromDb, PickFromDbWidget
+from sqltui.widget_builder.db import (
+    PickFromDb,
+    PickFromDbWidget,
+    PickManyFromDbWidget,
+    _instance_key,
+)
 from sqltui.widget_builder.fields import FieldsInputWidget
 from sqltui.widget_builder.multi_lang_str import MultiLangText
 from sqltui.widget_builder.relationship import RelationshipManyWidget
@@ -248,6 +253,112 @@ def test_pick_from_db_empty_table_warns_and_closes():
         result = build(note, selector, headless=True, on_ready=on_ready)
         assert result is note
         assert note.box is None
+
+
+def test_pick_many_from_db_appends_instances():
+    with _db_session() as session:
+        first = RelNote(label='first')
+        second = RelNote(label='second')
+        session.add_all([first, second])
+        session.commit()
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelNote))
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            picker = pilot.app.query_one(PickManyFromDbWidget)
+            # the selection list is focused on mount and highlights the first
+            # entry (OptionList's init), so space toggles it right away
+            assert pilot.app.screen.focused is picker.query_one(SelectionList)
+            await pilot.press('space')
+            await pilot.press('down')
+            await pilot.press('space')
+            add_btn = picker.query_one('#add_btn', Button)
+            add_btn.scroll_visible(animate=False)
+            await pilot.pause()
+            await pilot.click(add_btn)
+
+        result = build(RelBox, selector, headless=True, on_ready=on_ready)
+        assert result is not None
+        # Add appended both picked instances, in list order
+        assert [n.label for n in result.notes] == ['first', 'second']
+
+
+def test_pick_many_from_db_existing_members_locked():
+    with _db_session() as session:
+        existing = RelNote(label='existing')
+        other = RelNote(label='other')
+        box = RelBox(title='has one note')
+        session.add_all([existing, other, box])
+        box.notes.append(existing)
+        session.commit()
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelNote))
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            picker = pilot.app.query_one(PickManyFromDbWidget)
+            selection_list = picker.query_one(SelectionList)
+            # the instance the box already holds shows pre-checked and
+            # disabled, the other one is pickable
+            assert _instance_key(existing) in selection_list.selected
+            options = {option.value: option for option in selection_list.options}
+            assert options[_instance_key(existing)].disabled
+            assert not options[_instance_key(other)].disabled
+            # the highlight sits on the first enabled option (the disabled
+            # member is skipped), so space toggles the pickable one
+            assert selection_list.highlighted == 1
+            await pilot.press('space')
+            add_btn = picker.query_one('#add_btn', Button)
+            add_btn.scroll_visible(animate=False)
+            await pilot.pause()
+            await pilot.click(add_btn)
+
+        result = build(box, selector, headless=True, on_ready=on_ready)
+        assert result is box
+        # the member was not duplicated, the new instance was appended
+        assert [n.label for n in box.notes] == ['existing', 'other']
+
+
+def test_pick_many_from_db_cancel_keeps_value():
+    with _db_session() as session:
+        note = RelNote(label='only')
+        session.add(note)
+        session.commit()
+        box = RelBox(title='cancel me')
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelNote))
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            picker = pilot.app.query_one(PickManyFromDbWidget)
+            # cancel instead of Add: the toggle is discarded
+            await pilot.press('space')
+            cancel_btn = picker.query_one('#cancel_btn', Button)
+            cancel_btn.scroll_visible(animate=False)
+            await pilot.pause()
+            await pilot.click(cancel_btn)
+
+        result = build(box, selector, headless=True, on_ready=on_ready)
+        assert result is box
+        assert box.notes == []
+
+
+def test_pick_many_from_db_empty_table_warns_and_closes():
+    with _db_session() as session:
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelNote))
+        box = RelBox(title='empty picker')
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            warnings = [n for n in pilot.app._notifications if n.severity == 'warning']
+            assert any('RelNote' in n.message for n in warnings)
+            assert len(pilot.app.query(PickManyFromDbWidget)) == 0
+
+        result = build(box, selector, headless=True, on_ready=on_ready)
+        assert result is box
+        assert box.notes == []
 
 
 # ------------------------------------------------------------------- headless
