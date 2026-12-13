@@ -4,6 +4,7 @@ from sqlmodel import SQLModel
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import Button, Label, ListItem, ListView
@@ -121,7 +122,11 @@ class RelationshipManyWidget(Vertical):
         # line up at one shared x without a stretched label column
         pad = max((len(str(instance)) for instance in instances), default=0)
         instance_widgets = [ListItem(InstanceWidget(index=i, text=str(instance).ljust(pad))) for i, instance in enumerate(instances)]
-        yield ListView(*instance_widgets)
+        # the list itself has nothing to focus (entries are edited via the
+        # add form, not inline), so keep tabbing from stopping on it
+        instance_list = ListView(*instance_widgets)
+        instance_list.can_focus = False
+        yield instance_list
         if self.add_instance_widget is not None:
             yield self.add_instance_widget
         elif self._edit_error is None:
@@ -133,6 +138,16 @@ class RelationshipManyWidget(Vertical):
         self.refresh(recompose=True)
         self.focus()
 
+    def _focus_first_focusable(self, widget: Widget | None) -> None:
+        if widget is None:
+            return
+        # prefer a descendant (the container itself is focusable, but e.g. a
+        # VerticalScroll sub-form should land on its first input, not itself)
+        for node in list(widget.walk_children(with_self=False)) + [widget]:
+            if isinstance(node, Widget) and node.focusable:
+                node.focus()
+                return
+
     @on(Button.Pressed, ".add_btn")
     def handle_add_btn(self, _event: Button.Pressed) -> None:
         # only reachable when editable: uneditable relationships get no Add button
@@ -143,6 +158,8 @@ class RelationshipManyWidget(Vertical):
         )
         self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
         self.refresh(recompose=True)
+        # recompose is asynchronous; focus the new sub-form's first input once mounted
+        self.call_after_refresh(self._focus_first_focusable, self.add_instance_widget)
 
     @on(DoneMessage)
     def handle_instance_values_filled(self, event: DoneMessage) -> None:
@@ -153,6 +170,14 @@ class RelationshipManyWidget(Vertical):
             self.instance_field_infos = None
             self.add_instance_widget = None
             self.refresh(recompose=True)
+            # land on the Add button so adding another instance is one keypress away
+            self.call_after_refresh(self._focus_add_btn)
+
+    def _focus_add_btn(self) -> None:
+        try:
+            self.query_one(".add_btn", Button).focus()
+        except NoMatches:
+            pass
 
     @on(CancelMessage)
     def handle_instance_add_cancelled(self, event: CancelMessage) -> None:

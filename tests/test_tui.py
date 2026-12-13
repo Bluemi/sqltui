@@ -5,7 +5,7 @@ import asyncio
 import pytest
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, Relationship, SQLModel
-from textual.widgets import Button, Switch
+from textual.widgets import Button, Input, Switch, TextArea
 
 import sqltui.tui
 from sqltui import MultiLangStr, build
@@ -166,6 +166,28 @@ def test_add_many_relationship_instance_via_ui():
     assert result is not None
     assert len(result.notes) == 1
     assert result.notes[0].label == 'note'
+
+
+def test_many_relationship_focus_moves():
+    async def on_ready(pilot):
+        await pilot.pause()
+        many = pilot.app.query_one(RelationshipManyWidget)
+        # the list of instances is not a tab stop
+        assert not many.query_one('ListView').can_focus
+        # clicking Add focuses the first input of the new sub-form
+        await pilot.click(many.query_one('.add_btn', Button))
+        await pilot.pause()
+        subform = many.query_one(FieldsInputWidget)
+        focused = pilot.app.screen.focused
+        assert focused is not None and subform in focused.ancestors_with_self
+        assert isinstance(focused, (Input, TextArea))
+        # pressing Done inside the sub-form focuses the Add button again
+        await pilot.click(subform.query_one('#done_btn', Button))
+        await pilot.pause()
+        assert pilot.app.screen.focused.has_class('add_btn')
+
+    result = build(RelBox, headless=True, on_ready=on_ready)
+    assert len(result.notes) == 1
 
 
 # ------------------------------------------------------------------- headless
