@@ -212,6 +212,12 @@ from the database), `create_new`, and `load_from_db` (pick a stored instance; it
 returned as-is, nothing is edited automatically). `main_menu(session)` without options
 creates one entry per mapped SQLModel class.
 
+`edit` and `create_new` open their form with the option's `widget_selector`, augmented
+with a `PickFromDb` loader for every mapped SQLModel class: every relationship field in
+every form (nested sub-forms share the selector) gets a **Pick X** button for picking
+stored instances, without manual registration. A manually registered `PickFromDb` keeps
+priority and isn't duplicated.
+
 ## Demo
 
 The package ships an interactive demo (an `Event`/`User` model with relationships,

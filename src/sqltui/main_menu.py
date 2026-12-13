@@ -5,6 +5,11 @@ then the class actions of the chosen model, then the instance actions of
 whatever an action returned (an instance or a list of instances). Every menu
 is a freshly created :class:`ChoiceApp`, every choice is a radio button with
 vim-style j/k bindings, and every menu offers a Cancel option.
+
+The default actions open their forms with the model option's widget selector,
+augmented with an automatic :class:`~sqltui.widget_builder.db.PickFromDb`
+loader for every mapped SQLModel class, so relationship fields can pick
+stored instances without manual registration.
 """
 
 import inspect
@@ -18,6 +23,7 @@ from textual.binding import Binding, BindingType
 from textual.widgets import RadioButton, RadioSet, Static
 
 from .tui import build
+from .widget_builder.db import PickFromDb
 from .widget_builder.selector import WidgetSelector
 
 # actions are always plain callables no coroutines
@@ -53,24 +59,46 @@ class ModelOption[T: SQLModel]:
     ):
         self.model_class = model_class
         self.widget_selector = widget_selector or WidgetSelector.default()
-        actions = actions if actions is not None else create_default_actions()
+        actions = actions if actions is not None else self._default_actions()
         self.class_actions: list[MenuClassAction] = [a for a in actions if _is_class_action(a)]
         self.instance_actions: list[MenuInstanceAction] = [a for a in actions if not _is_class_action(a)]
 
+    def _default_actions(self) -> list[MenuAction]:
+        """The default actions, bound to this option.
 
-def create_default_actions() -> list[MenuAction]:
-    return [save_to_db, edit, delete, create_new, load_from_db]
+        ``edit``/``create_new`` open their form with the option's widget
+        selector (read at call time, so replacing it later takes effect),
+        augmented with the automatic PickFromDb loaders for the session they
+        are called with.
+        """
+        def edit(model: SQLModel, session: Session) -> SQLModel | None:
+            """Interactively edit ``model`` via its form; returns it (or ``None`` on cancel)."""
+            return build(model, _selector_with_auto_pickers(self.widget_selector, session))
+
+        def create_new(model_class: type[SQLModel], session: Session) -> SQLModel | None:
+            """Interactively create a new instance of ``model_class``."""
+            return build(model_class, _selector_with_auto_pickers(self.widget_selector, session))
+
+        return [save_to_db, edit, delete, create_new, load_from_db]
 
 
-def create_new[T: SQLModel](model_class: type[T], _session: Session) -> T | None:
-    """Interactively create a new instance of ``model_class``.
+def _selector_with_auto_pickers(selector: WidgetSelector, session: Session) -> WidgetSelector:
+    """``selector`` plus a PickFromDb loader for every mapped SQLModel class
+    that doesn't have one yet.
+
+    The menu's form-opening actions use this, so every relationship field in
+    every form (nested sub-forms share the selector) can pick stored instances
+    of its related model without manual registration. Manually registered
+    PickFromDb loaders keep priority and aren't duplicated.
     """
-    return build(model_class)
-
-
-def edit[T: SQLModel](model: T, _session: Session) -> T | None:
-    """Interactively edit ``model`` via its form; returns it (or ``None`` on cancel)."""
-    return build(model)
+    # noinspection protected-member
+    covered = {loader.model for loader in selector.field_loader if isinstance(loader, PickFromDb)}
+    loaders = list(selector.field_loader)
+    # noinspection protected-member
+    for mapper in SQLModel._sa_registry.mappers:
+        if mapper.class_ not in covered:
+            loaders.append(PickFromDb(session, mapper.class_))
+    return WidgetSelector(list(selector.displayer), loaders)
 
 
 def delete[T: SQLModel](model: T, session: Session) -> None:
@@ -186,6 +214,11 @@ def main_menu(session: Session, model_options: Sequence[ModelOption] | None = No
     returns an instance (or a list of them) opens an instance action menu that
     runs the chosen action for that instance (or all of them); an action that
     returns nothing goes back to the main menu.
+
+    The default actions' forms carry an automatic PickFromDb loader for every
+    mapped SQLModel class (see :func:`_selector_with_auto_pickers`), so
+    relationship fields offer a "Pick X" button for stored instances without
+    manual registration.
     """
     if model_options is None:
         # noinspection protected-member
