@@ -1,32 +1,15 @@
-import asyncio
 import inspect
-from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
-from typing import Any, ClassVar, get_origin
+from collections.abc import Callable, Sequence
+from typing import get_origin
 
 from sqlmodel import Session, SQLModel, select
-from textual import on
-from textual.app import App, ComposeResult
-from textual.binding import Binding, BindingType
-from textual.screen import Screen
-from textual.widgets import Label, RadioSet
 
-from .model import get_class_fields
-from .tui import apply_field_values, build
-from .widget_builder.fields import CancelMessage, DoneMessage, FieldsInputWidget
+from .tui import build
 from .widget_builder.selector import WidgetSelector
 
-# actions may be plain callables or coroutines; the menu awaits whatever the
-# action returns, so UI-needing actions (e.g. create_new) can await the menu's
-# embedded form/picker screens
-type MenuInstanceAction[T: SQLModel] = (
-        Callable[[T, Session], T | list[T] | None]
-        | Callable[[T, Session], Awaitable[T | list[T] | None]]
-)
-type MenuClassAction[T: SQLModel] = (
-        Callable[[type[T], Session], T | list[T] | None]
-        | Callable[[type[T], Session], Awaitable[T | list[T] | None]]
-)
+# actions are always plain callables no coroutines
+type MenuInstanceAction[T: SQLModel] = Callable[[T, Session], T | list[T] | None]
+type MenuClassAction[T: SQLModel] = Callable[[type[T], Session], T | list[T] | None]
 type MenuAction[T: SQLModel] = MenuInstanceAction[T] | MenuClassAction[T]
 
 def _is_class_action(action: Callable) -> bool:
@@ -101,5 +84,6 @@ def main_menu(session: Session, menu_classes: Sequence[MenuClass] | None = None)
     returns nothing goes back to the main menu.
     """
     if menu_classes is None:
+        # noinspection protected-member
         menu_classes = [MenuClass(mapper.class_) for mapper in SQLModel._sa_registry.mappers]
     # TODO

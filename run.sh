@@ -5,6 +5,10 @@ case "$1" in
 		shift
 		uv run pytest "$@"
 		;;
+	rm|run_menu)
+		shift
+		uv run sqltui-menu "$@"
+		;;
 	*)
 		uv run sqltui "$@"
 		;;
