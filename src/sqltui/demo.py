@@ -5,6 +5,7 @@ form for a sample :class:`Event` model and prints the edited instance.
 """
 
 from datetime import date, datetime, time
+from pathlib import Path
 
 from sqlalchemy import JSON, Column, create_engine
 from sqlmodel import Field, Relationship, Session, SQLModel
@@ -12,8 +13,14 @@ from sqlmodel import Field, Relationship, Session, SQLModel
 from .tui import build
 from .widget_builder.dates import DateSelect, format_datetime, weekly
 from .widget_builder.db import PickFromDb
-from .widget_builder.multi_lang_str import MultiLangStr
+from .widget_builder.multi_lang_str import LoadFromDir, MultiLangStr
 from .widget_builder.selector import WidgetSelector
+
+# fake event descriptions for the desc field's LoadFromDir loader, at the repo
+# root: one sub-directory per candidate description, one text file per
+# language. Anchored to __file__ so the demo finds them from any working
+# directory (an installed package without the directory just warns on open)
+DESCRIPTIONS_DIR = Path(__file__).resolve().parents[2] / 'descriptions'
 
 
 class Event(SQLModel, table=True):
@@ -53,6 +60,8 @@ def main() -> None:
     with Session(engine) as session:
         selector = WidgetSelector.default().with_loader(
             DateSelect(weekly(('mon', '9:30'))).for_field(['start_date'])
+        ).with_loader(
+            LoadFromDir(DESCRIPTIONS_DIR).for_field(['desc'])
         ).with_loader(
             PickFromDb(session, User)
         )

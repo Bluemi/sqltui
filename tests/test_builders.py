@@ -20,7 +20,12 @@ from sqltui.widget_builder.fields import (
     FallbackDisplayer,
     create_display_widget,
 )
-from sqltui.widget_builder.multi_lang_str import MultiLangStr, MultiLangText
+from sqltui.widget_builder.multi_lang_str import (
+    DEFAULT_TEXT_SUFFIXES,
+    LoadFromDir,
+    MultiLangStr,
+    MultiLangText,
+)
 from sqltui.widget_builder.numbers import NumberInput
 from sqltui.widget_builder.relationship import (
     RelationshipMany,
@@ -97,6 +102,19 @@ def test_multilang_builder_languages():
     b = MultiLangText(languages=['fr', 'es'])
     assert b.languages == ('fr', 'es')
     assert b.can_load(make_field_info(MultiLangStr))
+
+
+def test_load_from_dir_builder():
+    b = LoadFromDir('/texts')
+    assert b.can_load(make_field_info(MultiLangStr))
+    # X | None unions match too
+    assert b.can_load(make_field_info(MultiLangStr | None))
+    # plain string fields don't (LoadTextFromFile loads those)
+    assert not b.can_load(make_field_info(str))
+    # defaults to the module's DEFAULT_TEXT_SUFFIXES
+    assert b.suffixes == DEFAULT_TEXT_SUFFIXES
+    # suffix spellings are normalized; matching is case-insensitive
+    assert LoadFromDir('/texts', suffixes=['TXT', '.md']).suffixes == frozenset({'.txt', '.md'})
 
 
 def test_select_date_builder():

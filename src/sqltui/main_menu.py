@@ -20,18 +20,18 @@ stored instances without manual registration.
 import inspect
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import ClassVar, get_origin
+from typing import get_origin
 
 from sqlalchemy import func
 from sqlalchemy import inspect as sqlalchemy_inspect
 from sqlmodel import Session, SQLModel, select
 from textual import on
 from textual.app import App, ComposeResult
-from textual.binding import Binding, BindingType
 from textual.widgets import RadioButton, RadioSet, Static
 
 from .model import describe_instance
 from .tui import build
+from .widget_builder.base_widget_builder import VimRadioSet
 from .widget_builder.db import PickFromDb
 from .widget_builder.selector import WidgetSelector
 
@@ -219,16 +219,6 @@ def load_from_db[T: SQLModel](model_class: type[T], session: Session, status: Me
     return _run_choice_app(f'Choose a {model_class.__name__} ({len(instances)} stored)', options)
 
 
-class MenuRadioSet(RadioSet):
-    """A :class:`RadioSet` with vim-style ``j``/``k`` bindings on top of the
-    arrow keys and ``enter``/``space`` to press the highlighted button."""
-
-    BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('j', 'next_button', show=False),
-        Binding('k', 'previous_button', show=False),
-    ]
-
-
 class ChoiceApp(App[object]):
     """Single-choice menu: one radio button per option plus a Cancel button.
 
@@ -283,13 +273,13 @@ class ChoiceApp(App[object]):
             yield Static(self.context, classes='context')
         if self.note:
             yield Static(self.note, classes='note')
-        with MenuRadioSet(id='choices'):
+        with VimRadioSet(id='choices'):
             for index, (label, _value) in enumerate(self._options):
                 yield RadioButton(label, id=f'option_{index}')
             yield RadioButton('Cancel', id='cancel')
 
     def on_mount(self) -> None:
-        self.query_one(MenuRadioSet).focus()
+        self.query_one(VimRadioSet).focus()
 
     @on(RadioSet.Changed)
     def _handle_choice(self, event: RadioSet.Changed) -> None:

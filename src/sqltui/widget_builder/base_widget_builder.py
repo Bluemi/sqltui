@@ -1,11 +1,13 @@
 import types
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Container
-from typing import TYPE_CHECKING, Union, get_args, get_origin
+from typing import TYPE_CHECKING, ClassVar, Union, get_args, get_origin
 
+from textual.binding import Binding, BindingType
 from textual.events import DescendantFocus
 from textual.message import Message
 from textual.widget import Widget
+from textual.widgets import RadioSet
 
 from ..model import TuiFieldInfo
 
@@ -99,6 +101,16 @@ class InputBorderMixin:
         self.add_class('field-border')
         for name in ('untouched', 'valid', 'invalid'):
             self.set_class(name == state, f'field-{name}')
+
+
+class VimRadioSet(RadioSet):
+    """A :class:`RadioSet` with vim-style ``j``/``k`` bindings on top of the
+    arrow keys and ``enter``/``space`` to press the highlighted button."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('j', 'next_button', 'Next', show=False),
+        Binding('k', 'previous_button', 'Previous', show=False),
+    ]
 
 
 def split_types(tp: type) -> set[type]:

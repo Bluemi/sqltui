@@ -1,11 +1,10 @@
 import calendar
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta, tzinfo
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 from textual import on
 from textual.app import ComposeResult
-from textual.binding import Binding, BindingType
 from textual.containers import Horizontal
 from textual.validation import ValidationResult, Validator
 from textual.widget import Widget
@@ -16,6 +15,7 @@ from sqltui.widget_builder.base_widget_builder import (
     FieldLoadDone,
     FieldValueChanged,
     InputBorderMixin,
+    VimRadioSet,
     WidgetBuilder,
 )
 
@@ -106,13 +106,6 @@ class TimeValidator(Validator):
         if error is not None:
             return self.failure(error)
         return self.success()
-
-
-class VimRadioSet(RadioSet):
-    BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("j", "next_button", "Next", show=False),
-        Binding("k", "previous_button", "Previous", show=False),
-    ]
 
 
 def _format_option(dt: datetime) -> str:

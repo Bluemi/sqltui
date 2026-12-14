@@ -1,0 +1,1 @@
+Offene Bühne für Gedichte, Lieder und laute Meinungen. Fünf Minuten pro Akt, das Publikum stimmt ab, der Gewinner bekommt das letzte Stück Kuchen.

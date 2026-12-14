@@ -6,7 +6,15 @@ import pytest
 from sqlalchemy import JSON, Column, create_engine
 from sqlmodel import Field, Relationship, Session, SQLModel
 from textual.css.query import NoMatches
-from textual.widgets import Button, Input, ListItem, SelectionList, Switch, TextArea
+from textual.widgets import (
+    Button,
+    Input,
+    ListItem,
+    RadioButton,
+    SelectionList,
+    Switch,
+    TextArea,
+)
 
 import sqltui.tui
 from sqltui import MultiLangStr, build
@@ -17,7 +25,11 @@ from sqltui.widget_builder.db import (
     _instance_key,
 )
 from sqltui.widget_builder.fields import FieldsInputWidget
-from sqltui.widget_builder.multi_lang_str import MultiLangText
+from sqltui.widget_builder.multi_lang_str import (
+    LoadFromDir,
+    LoadFromDirWidget,
+    MultiLangText,
+)
 from sqltui.widget_builder.relationship import RelationshipManyWidget
 from sqltui.widget_builder.selector import WidgetSelector
 
@@ -182,6 +194,136 @@ def test_multilang_renders_languages_beyond_the_configured_ones():
     assert result.desc == {'de': 'hallo'}
 
 
+# ------------------------------------------------------ load texts from a directory
+
+def test_load_from_dir_loads_language_files(tmp_path):
+    root = tmp_path / 'texts'
+    welcome = root / 'welcome'
+    welcome.mkdir(parents=True)
+    # the file name without extension is the language, the content the text;
+    # trailing newlines/whitespace are stripped
+    (welcome / 'en.txt').write_text('hello\n')
+    (welcome / 'de-informal.md').write_text('hallo  \n\n')
+    # not a text suffix: skipped
+    (welcome / 'logo.png').write_bytes(b'\x89PNG\r\n')
+    # a second sub-directory, to check the listing and that only the picked
+    # one is loaded
+    (root / 'error').mkdir()
+    (root / 'error' / 'en.txt').write_text('oops\n')
+    # files directly in the root are not loaded
+    (root / 'loose.txt').write_text('not loaded\n')
+
+    selector = WidgetSelector.default().with_loader(LoadFromDir(root))
+
+    async def on_ready(pilot):
+        await pilot.pause()
+        await _open_loader(pilot)
+        picker = pilot.app.query_one(LoadFromDirWidget)
+        # both sub-directories are radio buttons, sorted by name; the heading
+        # says where to load from and that the field holds no text yet
+        assert [str(rb.label) for rb in picker.query(RadioButton)] == ['error', 'welcome']
+        assert _picker_heading(picker) == f'Load from {root} (2 sub-directories) — no value yet'
+        # the radio set is focused: vim j moves to the second option (welcome),
+        # enter presses it
+        await pilot.press('j')
+        await pilot.press('enter')
+
+    result = build(Product, selector, headless=True, on_ready=on_ready)
+    assert result is not None
+    assert result.desc == {'en': 'hello', 'de-informal': 'hallo'}
+
+
+def test_load_from_dir_replaces_the_existing_value(tmp_path):
+    root = tmp_path / 'texts'
+    (root / 'welcome').mkdir(parents=True)
+    (root / 'welcome' / 'fr.txt').write_text('bonjour\n')
+    selector = WidgetSelector.default().with_loader(LoadFromDir(root))
+    product = Product(desc=MultiLangStr({'de': 'hallo', 'en': ''}))
+
+    async def on_ready(pilot):
+        await pilot.pause()
+        await _open_loader(pilot)
+        # the heading lists the languages the field actually holds text for
+        assert _picker_heading(pilot.app.query_one(LoadFromDirWidget)) \
+            == f'Load from {root} (1 sub-directory) — currently: de'
+        await pilot.press('enter')
+
+    result = build(product, selector, headless=True, on_ready=on_ready)
+    assert result is product
+    # the loaded mapping replaced the previous one entirely
+    assert result.desc == {'fr': 'bonjour'}
+
+
+def test_load_from_dir_without_sub_directories_warns_and_closes(tmp_path):
+    root = tmp_path / 'texts'
+    root.mkdir()
+    # only a file, no sub-directory to pick
+    (root / 'loose.txt').write_text('not loadable\n')
+    selector = WidgetSelector.default().with_loader(LoadFromDir(root))
+    product = Product()
+
+    async def on_ready(pilot):
+        await pilot.pause()
+        await _open_loader(pilot)
+        # a root without sub-directories notifies a warning and closes the
+        # picker right away, leaving the field's value unchanged
+        warnings = [n for n in pilot.app._notifications if n.severity == 'warning']
+        assert any('No sub-directories' in n.message for n in warnings)
+        await pilot.pause()
+        assert len(pilot.app.query(LoadFromDirWidget)) == 0
+
+    result = build(product, selector, headless=True, on_ready=on_ready)
+    assert result is product
+    # the untouched default seeding is still in place
+    assert result.desc == {'en': '', 'de-informal': ''}
+
+
+def test_load_from_dir_directory_without_text_files_keeps_the_picker_open(tmp_path):
+    root = tmp_path / 'texts'
+    (root / 'images').mkdir(parents=True)
+    (root / 'images' / 'logo.png').write_bytes(b'\x89PNG\r\n')
+    selector = WidgetSelector.default().with_loader(LoadFromDir(root))
+    product = Product()
+
+    async def on_ready(pilot):
+        await pilot.pause()
+        await _open_loader(pilot)
+        # picking the only sub-directory finds no text files: a warning, and
+        # the picker stays open so another directory can be picked
+        await pilot.press('enter')
+        await pilot.pause()
+        warnings = [n for n in pilot.app._notifications if n.severity == 'warning']
+        assert any('No text files' in n.message for n in warnings)
+        assert len(pilot.app.query(LoadFromDirWidget)) == 1
+        # escape closes it with the value unchanged
+        await pilot.press('escape')
+
+    result = build(product, selector, headless=True, on_ready=on_ready)
+    assert result is product
+    assert result.desc == {'en': '', 'de-informal': ''}
+
+
+def test_load_from_dir_skips_unreadable_files(tmp_path):
+    root = tmp_path / 'texts'
+    (root / 'welcome').mkdir(parents=True)
+    (root / 'welcome' / 'en.txt').write_text('hello\n')
+    # invalid UTF-8: skipped with a warning, the rest still loads
+    (root / 'welcome' / 'de.txt').write_bytes(b'\xff\xfe\xfd')
+    selector = WidgetSelector.default().with_loader(LoadFromDir(root))
+
+    async def on_ready(pilot):
+        await pilot.pause()
+        await _open_loader(pilot)
+        await pilot.press('enter')
+        await pilot.pause()
+        warnings = [n for n in pilot.app._notifications if n.severity == 'warning']
+        assert any('de.txt' in n.message for n in warnings)
+
+    result = build(Product, selector, headless=True, on_ready=on_ready)
+    assert result is not None
+    assert result.desc == {'en': 'hello'}
+
+
 # ---------------------------------------------------------------- relationships
 
 def test_relationship_instance_roundtrip():
@@ -256,8 +398,8 @@ def _db_session() -> Session:
     return Session(engine)
 
 
-async def _open_db_picker(pilot):
-    # the loader button sits below the box field's sub-form, which is taller
+async def _open_loader(pilot):
+    # the loader button sits below the field's widget, which can be taller
     # than the headless screen: scroll it into view before clicking
     load_btn = pilot.app.query_one('.load-btn', Button)
     load_btn.scroll_visible(animate=False)
@@ -275,7 +417,7 @@ def test_pick_from_db_selects_instance():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             # the picker replaced the sub-form and lists the stored instance;
             # the list is focused, so enter selects the highlighted entry
             picker = pilot.app.query_one(PickFromDbWidget)
@@ -294,7 +436,7 @@ def test_pick_from_db_empty_table_warns_and_closes():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             # an empty table notifies a warning and closes the picker right
             # away, leaving the field's value unchanged (run_test suppresses
             # the toast display, but notifications are still recorded)
@@ -317,7 +459,7 @@ def test_pick_many_from_db_appends_instances():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             picker = pilot.app.query_one(PickManyFromDbWidget)
             # the selection list is focused on mount and highlights the first
             # entry (OptionList's init), so space toggles it right away
@@ -348,7 +490,7 @@ def test_pick_many_from_db_existing_members_locked():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             picker = pilot.app.query_one(PickManyFromDbWidget)
             selection_list = picker.query_one(SelectionList)
             # the instance the box already holds shows pre-checked and
@@ -389,7 +531,7 @@ def test_pick_from_db_heading_names_the_model_and_the_current_value():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             assert _picker_heading(pilot.app.query_one(PickFromDbWidget)) == 'Pick RelBox (1 stored) — no value yet'
             # escape rather than picking: assigning the box would leave a
             # transient instance hanging off the stored one
@@ -400,7 +542,7 @@ def test_pick_from_db_heading_names_the_model_and_the_current_value():
         # with a value in the field, the heading shows what would be replaced
         async def on_ready_with_value(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             heading = _picker_heading(pilot.app.query_one(PickFromDbWidget))
             assert heading.startswith('Pick RelBox (1 stored) — currently "')
             assert 'stored box' in heading
@@ -420,7 +562,7 @@ def test_pick_many_from_db_heading_counts_the_members():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             assert _picker_heading(pilot.app.query_one(PickManyFromDbWidget)) == \
                 'Add RelNote (2 stored) — 1 already selected'
             await pilot.press('escape')
@@ -429,7 +571,7 @@ def test_pick_many_from_db_heading_counts_the_members():
 
         async def on_ready_without_members(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             assert _picker_heading(pilot.app.query_one(PickManyFromDbWidget)) == 'Add RelNote (2 stored)'
             await pilot.press('escape')
 
@@ -446,7 +588,7 @@ def test_pick_many_from_db_cancel_keeps_value():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             picker = pilot.app.query_one(PickManyFromDbWidget)
             # cancel instead of Add: the toggle is discarded
             await pilot.press('space')
@@ -467,7 +609,7 @@ def test_pick_many_from_db_empty_table_warns_and_closes():
 
         async def on_ready(pilot):
             await pilot.pause()
-            await _open_db_picker(pilot)
+            await _open_loader(pilot)
             warnings = [n for n in pilot.app._notifications if n.severity == 'warning']
             assert any('RelNote' in n.message for n in warnings)
             assert len(pilot.app.query(PickManyFromDbWidget)) == 0
