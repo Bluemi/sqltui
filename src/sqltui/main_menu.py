@@ -22,6 +22,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
 from textual.widgets import RadioButton, RadioSet, Static
 
+from .model import describe_instance
 from .tui import build
 from .widget_builder.db import PickFromDb
 from .widget_builder.selector import WidgetSelector
@@ -69,17 +70,20 @@ class ModelOption[T: SQLModel]:
         ``edit``/``create_new`` open their form with the option's widget
         selector (read at call time, so replacing it later takes effect),
         augmented with the automatic PickFromDb loaders for the session they
-        are called with.
+        are called with. Whatever the form returns is committed to the session,
+        so an explicit save action is not needed.
         """
         def edit(model: SQLModel, session: Session) -> SQLModel | None:
-            """Interactively edit ``model`` via its form; returns it (or ``None`` on cancel)."""
-            return build(model, _selector_with_auto_pickers(self.widget_selector, session))
+            """Interactively edit ``model`` and store it; returns it (or ``None`` on cancel)."""
+            result = build(model, _selector_with_auto_pickers(self.widget_selector, session))
+            return _save(result, session) if result is not None else None
 
         def create_new(model_class: type[SQLModel], session: Session) -> SQLModel | None:
-            """Interactively create a new instance of ``model_class``."""
-            return build(model_class, _selector_with_auto_pickers(self.widget_selector, session))
+            """Interactively create a new instance of ``model_class`` and store it."""
+            result = build(model_class, _selector_with_auto_pickers(self.widget_selector, session))
+            return _save(result, session) if result is not None else None
 
-        return [save_to_db, edit, delete, create_new, load_from_db]
+        return [edit, delete, create_new, load_from_db]
 
 
 def _selector_with_auto_pickers(selector: WidgetSelector, session: Session) -> WidgetSelector:
@@ -107,8 +111,9 @@ def delete[T: SQLModel](model: T, session: Session) -> None:
     session.commit()
 
 
-def save_to_db[T: SQLModel](model: T, session: Session) -> T:
-    """Add ``model`` to the session and commit it."""
+def _save[T: SQLModel](model: T, session: Session) -> T:
+    """Add ``model`` to the session and commit it (the auto-save behind ``edit``
+    and ``create_new``)."""
     session.add(model)
     session.commit()
     return model
@@ -246,7 +251,7 @@ def main_menu(session: Session, model_options: Sequence[ModelOption] | None = No
         assert model_option is not None
         action = _choose_action(
             f'{model_option.model_class.__name__} actions'
-            + (f' ({len(target)} instances)' if isinstance(target, list) else ''),
+            + (f' ({len(target)} instances)' if isinstance(target, list) else f': {describe_instance(target)}'),
             model_option.instance_actions,
         )
         if action is None:

@@ -9,7 +9,7 @@ from textual.app import App, ComposeResult
 from textual.pilot import Pilot
 from textual.widgets import Button
 
-from .model import TuiFieldInfo, get_class_fields
+from .model import TuiFieldInfo, describe_instance, get_class_fields
 from .widget_builder.fields import (
     CancelMessage,
     DisplayFieldWidget,
@@ -42,9 +42,9 @@ def _env_headless() -> bool:
 
 
 class FieldInputApp[T](App[T]):
-    def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector):
+    def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector, title: str | None = None):
         super().__init__()
-        self.root = FieldsInputWidget(fields, loaders)
+        self.root = FieldsInputWidget(fields, loaders, title)
         self.cancelled = False
 
     def compose(self) -> ComposeResult:
@@ -98,17 +98,31 @@ def _run_headless_sync(app: FieldInputApp, on_ready: Callable[[Pilot], Awaitable
             pool.submit(asyncio.run, _run_headless(app, on_ready)).result()
 
 
+def _form_title(cls_or_instance: type[SQLModel] | SQLModel) -> str:
+    """Default header for :func:`build`: ``New <Model>`` when a class is being
+    filled in, ``Edit <Model>: <instance>`` when an existing instance is."""
+    if isinstance(cls_or_instance, SQLModel):
+        return f'Edit {type(cls_or_instance).__name__}: {describe_instance(cls_or_instance)}'
+    return f'New {cls_or_instance.__name__}'
+
+
 def build[T: SQLModel](
         cls_or_instance: type[T] | T,
         selector: WidgetSelector | None = None,
         headless: bool | None = None,
         on_ready: Callable[[Pilot], Awaitable[None]] | None = None,
+        title: str | None = None,
 ) -> T | None:
     """Render an interactive form for ``cls_or_instance`` and return the result.
 
     Returns the edited instance (values written back for instances, a new
     instance constructed from the collected values for classes), or ``None``
     when the user cancels (Cancel button or Ctrl+Q).
+
+    The form is headed by ``title``: by default ``New <Model>`` for a class and
+    ``Edit <Model>: <instance>`` (its ``str()``) for an instance, so it is
+    visible whether a fresh instance is being created or an existing one
+    edited. An empty ``title`` hides the header.
 
     Headless mode (``headless=True``, or the ``SQLTUI_HEADLESS`` environment
     variable set to a truthy value) runs the form without a terminal, for
@@ -128,7 +142,7 @@ def build[T: SQLModel](
 
     field_infos = get_class_fields(cls_or_instance, '')
 
-    app = FieldInputApp(field_infos, selector)
+    app = FieldInputApp(field_infos, selector, _form_title(cls_or_instance) if title is None else title)
     if headless:
         _run_headless_sync(app, on_ready)
     else:

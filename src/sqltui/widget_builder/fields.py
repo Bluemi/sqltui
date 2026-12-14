@@ -9,7 +9,7 @@ from textual.containers import (
     Widget,
 )
 from textual.message import Message
-from textual.widgets import Button, Label
+from textual.widgets import Button, Label, Static
 
 from ..model import TuiFieldInfo
 from .base_widget_builder import FieldLoadDone, FieldValueChanged, WidgetBuilder
@@ -150,6 +150,16 @@ class FieldsInputWidget(VerticalScroll):
             padding: 1 2;
         }
 
+        /* --- form header --- */
+        /* child combinator: every form styles its own title, nested sub-forms
+           included (DEFAULT_CSS rules are global in Textual) */
+        FieldsInputWidget > .form-title {
+            text-style: bold;
+            text-wrap: nowrap;
+            text-overflow: ellipsis;
+            margin-bottom: 1;
+        }
+
         /* --- three-state input borders (see InputBorderMixin) --- */
         FieldsInputWidget .field-border.field-untouched TextArea,
         FieldsInputWidget .field-border.field-untouched Input,
@@ -183,10 +193,12 @@ class FieldsInputWidget(VerticalScroll):
         }
         """
 
-    def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector):
+    def __init__(self, fields: dict[str, TuiFieldInfo], loaders: WidgetSelector, title: str | None = None):
         super().__init__()
         self.fields = fields
         self.loaders = loaders
+        # one-line header above the fields; empty or None renders no header
+        self.form_title = title
 
     def _all_valid(self) -> bool:
         return all(field_info.is_valid for field_info in self.fields.values())
@@ -195,6 +207,8 @@ class FieldsInputWidget(VerticalScroll):
         self.query_one('#done_btn', Button).disabled = not self._all_valid()
 
     def compose(self) -> ComposeResult:
+        if self.form_title:
+            yield Static(self.form_title, classes='form-title')
         widgets = {name: create_display_widget(field_info, self.loaders) for name, field_info in self.fields.items()}
         yield from widgets.values()
         with HorizontalGroup():

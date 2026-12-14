@@ -5,6 +5,7 @@ import asyncio
 import pytest
 from sqlalchemy import JSON, Column, create_engine
 from sqlmodel import Field, Relationship, Session, SQLModel
+from textual.css.query import NoMatches
 from textual.widgets import Button, Input, ListItem, SelectionList, Switch, TextArea
 
 import sqltui.tui
@@ -55,6 +56,11 @@ class Product(SQLModel, table=True):
 
 # ------------------------------------------------------------------- basics
 
+def _header(widget) -> str:
+    """Text of the first form header in ``widget`` (an app or a sub-form)."""
+    return str(widget.query('.form-title').first().render())
+
+
 def test_build_class_returns_new_instance_with_defaults():
     result = build(Item, headless=True)
     assert isinstance(result, Item)
@@ -77,6 +83,35 @@ def test_cancel_returns_none():
         await pilot.click('#fields_cancel_btn')
 
     assert build(Item, headless=True, on_ready=on_ready) is None
+
+
+def test_form_header_says_new_for_a_class_and_edit_for_an_instance():
+    headers: list[str] = []
+
+    async def on_ready(pilot):
+        headers.append(_header(pilot.app))
+
+    build(Item, headless=True, on_ready=on_ready)
+    assert headers == ['New Item']
+
+    item = Item(name='bolt')
+    build(item, headless=True, on_ready=on_ready)
+    assert headers[1].startswith('Edit Item: ')
+    assert 'bolt' in headers[1]
+
+
+def test_form_header_is_overridable_and_can_be_hidden():
+    headers: list = []
+
+    async def on_ready(pilot):
+        try:
+            headers.append(_header(pilot.app))
+        except NoMatches:
+            headers.append(None)
+
+    build(Item, headless=True, on_ready=on_ready, title='Pick a replacement')
+    build(Item, headless=True, on_ready=on_ready, title='')
+    assert headers == ['Pick a replacement', None]
 
 
 def test_ctrl_q_counts_as_cancel():
@@ -172,6 +207,23 @@ def test_add_many_relationship_instance_via_ui():
     assert result is not None
     assert len(result.notes) == 1
     assert result.notes[0].label == 'note'
+
+
+def test_relationship_sub_form_names_the_related_model():
+    async def on_ready(pilot):
+        await pilot.pause()
+        many = pilot.app.query_one(RelationshipManyWidget)
+        await pilot.click(many.query_one('.add_btn', Button))
+        await pilot.pause()
+        subform = many.query_one(FieldsInputWidget)
+        assert _header(subform) == 'New RelNote'
+        # the outer form keeps its own header
+        assert _header(pilot.app) == 'New RelBox'
+        await pilot.click(subform.query_one('#done_btn', Button))
+        await pilot.pause()
+
+    result = build(RelBox, headless=True, on_ready=on_ready)
+    assert [note.label for note in result.notes] == ['note']
 
 
 def test_many_relationship_focus_moves():

@@ -21,6 +21,17 @@ class RelationshipType(Enum):
     MANY = 2
 
 
+def describe_instance(instance: SQLModel, limit: int = 48) -> str:
+    """Short one-line description of ``instance``, for menu titles and forms.
+
+    ``str()`` (so a model's own ``__str__()`` decides what identifies it) with
+    runs of whitespace collapsed to single spaces and over-long text truncated
+    to ``limit`` characters with an ellipsis.
+    """
+    text = ' '.join(str(instance).split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
+
+
 def is_nullable(tp: type | None) -> bool:
     """Whether ``None`` is an allowed value for the given type annotation."""
     if tp is None:

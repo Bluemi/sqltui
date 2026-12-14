@@ -156,7 +156,9 @@ class RelationshipManyWidget(Vertical):
             self.field_info.full_name,
             exclude={self.field_info.back_populates}
         )
-        self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
+        self.add_instance_widget = FieldsInputWidget(
+            self.instance_field_infos, self.selector, title=f'New {self.field_info.field_type.__name__}'
+        )
         self.refresh(recompose=True)
         # recompose is asynchronous; focus the new sub-form's first input once mounted
         self.call_after_refresh(self._focus_first_focusable, self.add_instance_widget)
@@ -237,7 +239,9 @@ class RelationshipSingleWidget(Vertical):
             self.field_info.full_name,
             exclude={self.field_info.back_populates}
         )
-        self.add_instance_widget = FieldsInputWidget(self.instance_field_infos, self.selector)
+        self.add_instance_widget = FieldsInputWidget(
+            self.instance_field_infos, self.selector, title=f'New {self.field_info.field_type.__name__}'
+        )
 
     def on_mount(self) -> None:
         if self._edit_error is not None:

@@ -29,6 +29,11 @@ event = build(Event)  # opens the form; returns the edited instance, or None on 
 `build()` also accepts an existing instance: its current field values pre-fill the
 form, and the edited values are written back onto it.
 
+Every form is headed by what it is doing: `New Event` for a class, `Edit Event: Concert -
+2026-12-01` for an existing instance, named by its `str()` (give the model a `__str__()`
+to make that identifiable). Nested relationship sub-forms carry the related model's own
+header, e.g. `New Note`. Pass `title='...'` to override the header, `title=''` to drop it.
+
 ## Headless mode
 
 `build(headless=True)` runs the form without a terminal, for scripts and tests. An
@@ -206,11 +211,18 @@ whose first parameter is annotated `type[T]` is a *class action*, any other is a
 instance actions are presented), or a list of instances (the chosen instance action runs
 on all of them, then their instance actions are presented).
 
+The instance-action menu says what it acts on: a single instance is named in the title
+via `str()`, collapsed to one line and truncated with `…`; a list is shown as its count.
+
 `ModelOption(model_class, widget_selector=None, actions=None)` falls back to the
-default actions `save_to_db`, `edit` (opens the instance's form), `delete` (removes it
+default actions `edit` (opens the instance's form), `delete` (removes it
 from the database), `create_new`, and `load_from_db` (pick a stored instance; it's
 returned as-is, nothing is edited automatically). `main_menu(session)` without options
 creates one entry per mapped SQLModel class.
+
+`edit` and `create_new` commit what their form returns, so there is no separate save
+action: a form ended with **Done** is stored, one cancelled with **Cancel** leaves the
+database untouched.
 
 `edit` and `create_new` open their form with the option's `widget_selector`, augmented
 with a `PickFromDb` loader for every mapped SQLModel class: every relationship field in
