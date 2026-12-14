@@ -372,6 +372,70 @@ def test_pick_many_from_db_existing_members_locked():
         assert [n.label for n in box.notes] == ['existing', 'other']
 
 
+def _picker_heading(widget) -> str:
+    """Text of the heading line above a pick list."""
+    return str(widget.query('.pick-title').first().render())
+
+
+def test_pick_from_db_heading_names_the_model_and_the_current_value():
+    with _db_session() as session:
+        box = RelBox(title='stored box')
+        note = RelNote(label='has a box', box=box)
+        # both in the session: a half-attached relationship would warn on the
+        # picker's query
+        session.add_all([box, note])
+        session.commit()
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelBox))
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            assert _picker_heading(pilot.app.query_one(PickFromDbWidget)) == 'Pick RelBox (1 stored) — no value yet'
+            # escape rather than picking: assigning the box would leave a
+            # transient instance hanging off the stored one
+            await pilot.press('escape')
+
+        build(RelNote, selector, headless=True, on_ready=on_ready)
+
+        # with a value in the field, the heading shows what would be replaced
+        async def on_ready_with_value(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            heading = _picker_heading(pilot.app.query_one(PickFromDbWidget))
+            assert heading.startswith('Pick RelBox (1 stored) — currently "')
+            assert 'stored box' in heading
+
+        build(note, selector, headless=True, on_ready=on_ready_with_value)
+
+
+def test_pick_many_from_db_heading_counts_the_members():
+    with _db_session() as session:
+        existing = RelNote(label='existing')
+        other = RelNote(label='other')
+        box = RelBox(title='has one note')
+        session.add_all([existing, other, box])
+        box.notes.append(existing)
+        session.commit()
+        selector = WidgetSelector.default().with_loader(PickFromDb(session, RelNote))
+
+        async def on_ready(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            assert _picker_heading(pilot.app.query_one(PickManyFromDbWidget)) == \
+                'Add RelNote (2 stored) — 1 already selected'
+            await pilot.press('escape')
+
+        build(box, selector, headless=True, on_ready=on_ready)
+
+        async def on_ready_without_members(pilot):
+            await pilot.pause()
+            await _open_db_picker(pilot)
+            assert _picker_heading(pilot.app.query_one(PickManyFromDbWidget)) == 'Add RelNote (2 stored)'
+            await pilot.press('escape')
+
+        build(RelBox(title='no notes'), selector, headless=True, on_ready=on_ready_without_members)
+
+
 def test_pick_many_from_db_cancel_keeps_value():
     with _db_session() as session:
         note = RelNote(label='only')

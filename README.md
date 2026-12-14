@@ -214,6 +214,23 @@ on all of them, then their instance actions are presented).
 The instance-action menu says what it acts on: a single instance is named in the title
 via `str()`, collapsed to one line and truncated with `…`; a list is shown as its count.
 
+Every menu carries the context of its step, and the menu after a step reports what
+happened:
+
+- the model menu counts what is stored per class — `Event (12 stored)`, so empty tables
+  are visible before choosing into them;
+- the class-action menu repeats that count in its title;
+- the instance-action menu of a list adds a line naming its instances, ending in
+  `+N more` for long lists;
+- the next menu shows a note about the step before it: `Saved "Alice"`,
+  `Cancelled — nothing stored`, `Deleted 3 Events`, `No Event stored yet`.
+
+Own actions can join in: declare a third parameter to report a note
+(`def archive(event, session, status): status.note('Archived')`), and set
+`action.confirm = Confirmation('Delete', 'Deleted')` to have the menu ask before the
+action runs — once for a whole list, naming its instances. The default `delete` does
+this, so nothing is removed without a question.
+
 `ModelOption(model_class, widget_selector=None, actions=None)` falls back to the
 default actions `edit` (opens the instance's form), `delete` (removes it
 from the database), `create_new`, and `load_from_db` (pick a stored instance; it's
@@ -228,7 +245,9 @@ database untouched.
 with a `PickFromDb` loader for every mapped SQLModel class: every relationship field in
 every form (nested sub-forms share the selector) gets a **Pick X** button for picking
 stored instances, without manual registration. A manually registered `PickFromDb` keeps
-priority and isn't duplicated.
+priority and isn't duplicated. Each picker is headed by what it offers —
+`Pick User (7 stored) — currently "Alice"` for a single relationship,
+`Add User (7 stored) — 2 already selected` for a many-relationship.
 
 ## Demo
 

@@ -14,7 +14,7 @@ from textual.widgets import Button, Label, ListItem, ListView, SelectionList
 # textual.widgets itself
 from textual.widgets.selection_list import Selection
 
-from sqltui.model import RelationshipType, TuiFieldInfo
+from sqltui.model import RelationshipType, TuiFieldInfo, describe_instance
 from sqltui.widget_builder.base_widget_builder import (
     FieldLoadDone,
     WidgetBuilder,
@@ -66,6 +66,11 @@ class _PickBase(Vertical):
             return
         self._focus_list()
 
+    def _heading(self) -> str:
+        """One line above the pick list: what is being picked, how many are
+        stored, and what the field holds so far."""
+        raise NotImplementedError
+
     def _focus_list(self) -> None:
         raise NotImplementedError
 
@@ -86,13 +91,26 @@ class PickFromDbWidget(_PickBase):
             border-left: solid $primary;
             padding-left: 2;
         }
+        /* one line, so a long current value can't push the pick list down */
+        PickFromDbWidget Label.pick-title {
+            text-style: bold;
+            text-wrap: nowrap;
+            text-overflow: ellipsis;
+            margin-bottom: 1;
+        }
         PickFromDbWidget ListView {
             height: auto;
             max-height: 12;
         }
         """
 
+    def _heading(self) -> str:
+        current = self.field_info.current_value
+        held = f'currently "{describe_instance(current)}"' if current is not None else 'no value yet'
+        return f'Pick {self._model.__name__} ({len(self._instances)} stored) — {held}'
+
     def compose(self) -> ComposeResult:
+        yield Label(self._heading(), classes='pick-title')
         yield ListView(*[ListItem(Label(str(instance))) for instance in self._instances])
         yield Button('Cancel', id='cancel_btn')
 
@@ -129,6 +147,13 @@ class PickManyFromDbWidget(_PickBase):
             height: auto;
             max-height: 12;
         }
+        /* one line, see PickFromDbWidget.DEFAULT_CSS */
+        PickManyFromDbWidget Label.pick-title {
+            text-style: bold;
+            text-wrap: nowrap;
+            text-overflow: ellipsis;
+            margin-bottom: 1;
+        }
         """
 
     def __init__(self, field_info: TuiFieldInfo, session: Session, model: type[SQLModel], **kwargs):
@@ -139,7 +164,14 @@ class PickManyFromDbWidget(_PickBase):
         # keys and map them back on confirm
         self._by_key = {_instance_key(instance): instance for instance in self._instances}
 
+    def _heading(self) -> str:
+        heading = f'Add {self._model.__name__} ({len(self._instances)} stored)'
+        if self._member_keys:
+            heading += f' — {len(self._member_keys)} already selected'
+        return heading
+
     def compose(self) -> ComposeResult:
+        yield Label(self._heading(), classes='pick-title')
         yield SelectionList(
             *[
                 Selection(
