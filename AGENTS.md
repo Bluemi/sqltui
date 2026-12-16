@@ -25,7 +25,8 @@
   4. Tag: `git tag vX.Y.Z` — lightweight (no `-a`), matching `v1.0.0`.
   5. `uv build` → `dist/sqltui-X.Y.Z.tar.gz` + `dist/sqltui-X.Y.Z-py3-none-any.whl` (`dist/` self-ignores via `dist/.gitignore`; old artifacts stay).
   6. Push: `git push origin main && git push origin vX.Y.Z` (the remote tracks both; there is no CI).
-- PyPI publishing is not automated: upload manually from `dist/` (e.g. `uv publish dist/sqltui-X.Y.Z*` or twine) with credentials.
+- PyPI publishing is not automated: upload manually from `dist/` with credentials, targeting only the new version's artifacts (old ones stay in `dist/`).
+- Prefer **twine** when a `~/.pypirc` file is present — it reads the token straight from there (`uv publish` does not read `.pypirc`). Install once with `uv tool install twine`, then `twine check dist/sqltui-X.Y.Z*` and `twine upload dist/sqltui-X.Y.Z*` (add `--non-interactive` to fail fast instead of prompting). Without a `~/.pypirc`, use `uv publish` with the token in the environment: `UV_PUBLISH_TOKEN=… uv publish dist/sqltui-X.Y.Z*`.
 
 ## Architecture
 
